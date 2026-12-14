@@ -391,7 +391,7 @@ sup { font-size: 0.55em; }
 .pdp__info h1 { font-size: clamp(28px, 3.2vw, 40px); }
 .pdp__sub { font-size: clamp(18px, 2vw, 26px); color: var(--text); line-height: 1.35; }
 .pdp__price { font-size: 34px; font-weight: 800; color: #6aa628; }
-.pdp__price small { color: var(--muted); font-weight: 400; font-size: 30px; margin-right: 10px; }
+.pdp__price small { color: var(--muted); font-weight: 400; font-size: 18px; margin-right: 10px; }
 .pdp__actions { display: grid; gap: 12px; }
 .pdp-block { display: grid; gap: 28px; padding: 48px 0; border-top: 1px solid var(--line); align-items: center; }
 @media (min-width: 900px) { .pdp-block { grid-template-columns: 1fr 1fr; } }
@@ -446,3 +446,7 @@ sup { font-size: 0.55em; }
   .reveal { opacity: 1; transform: none; }
   .carousel__track { scroll-behavior: auto; }
 }
+
+/* Price with MRP and discount */
+.mrp,.pdp__price s{color:#8a8a8a;font-weight:400;font-size:.85em}
+.off{color:var(--green-2);font-weight:800;font-size:.85em}

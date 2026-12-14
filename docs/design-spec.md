@@ -72,8 +72,8 @@ The before and after pictures and stage pictures are illustrative AI images, and
 Shown with a yellow "Sample" tag on the site (switch tags off in `lib/site.js` once real content is in):
 
 - Hero numbers, research numbers, ingredient count.
-- Customer stories and reviews (use only real customers' words, with their consent).
-- Prices (all ₹ 0.00 now), product names, sizes and descriptions in `lib/data.js`.
+- Customer stories, reviews and the three hero stats are demo content with names and numbers made up for now, and each keeps a "Sample" badge. Before launch, use only real customers' words, with their consent, and real figures.
+- Prices are demo prices (MRP and selling price) for six products and two kits, along with product names, sizes and descriptions in `lib/data.js`.
 - Phone, email, WhatsApp link, app store links, social links, company name and address in `lib/site.js`.
 - Money back, privacy, terms and return policy wording in `lib/pages.js`.
 - Payments and order handling (not built).

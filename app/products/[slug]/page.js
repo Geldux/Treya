@@ -36,7 +36,7 @@ export default async function ProductPage({ params }) {
               <span style={{ fontWeight: 800, color: 'var(--ink)', letterSpacing: '0.04em', fontSize: 14 }}>MADE WITH HERBAL INGREDIENTS</span>
             </div>
             <span className="note">Incl. of all taxes</span>
-            <p className="pdp__price"><small>MRP:</small>{inr(p.price)} <Sample show={p.price === 0} /></p>
+            <p className="pdp__price">{inr(p.price)}{p.mrp > p.price && <> <small>MRP: <s>{inr(p.mrp)}</s></small> <span className="off">{Math.round((1 - p.price / p.mrp) * 100)}% off</span></>}</p>
             <p>Net quantity: {p.size}</p>
             <div className="pdp__actions">
               <AddToCart slug={p.slug} className="btn btn-lime btn-block">ADD TO CART</AddToCart>
