@@ -2,11 +2,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 
 const Ctx = createContext(null);
+const SiteCtx = createContext(null);
 const KEY = 'treya-cart-v1';
+const COUPON_KEY = 'treya-coupon-v1';
 
-// Cart lives only in this browser (localStorage). Nothing is sent anywhere and no payment is taken.
-export function Providers({ children }) {
+// Cart lives only in this browser (localStorage). No payment is taken. `site` carries the
+// published settings, menus, products and offers to the client parts of the page.
+export function Providers({ children, site }) {
   const [items, setItems] = useState([]);
+  const [coupon, setCouponState] = useState(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState('');
@@ -15,6 +19,7 @@ export function Providers({ children }) {
 
   useEffect(() => {
     try { const raw = localStorage.getItem(KEY); if (raw) setItems(JSON.parse(raw)); } catch {}
+    try { const c = localStorage.getItem(COUPON_KEY); if (c) setCouponState(JSON.parse(c)); } catch {}
     loaded.current = true;
     document.documentElement.classList.remove('no-js');
   }, []);
@@ -44,18 +49,22 @@ export function Providers({ children }) {
   }, []);
   const setQty = useCallback((slug, qty) => setItems((cur) => (qty <= 0 ? cur.filter((i) => i.slug !== slug) : cur.map((i) => (i.slug === slug ? { ...i, qty } : i)))), []);
   const clear = useCallback(() => setItems([]), []);
+  const setCoupon = useCallback((c) => { setCouponState(c); try { c ? localStorage.setItem(COUPON_KEY, JSON.stringify(c)) : localStorage.removeItem(COUPON_KEY); } catch {} }, []);
 
   const value = useMemo(() => ({
-    items, count: items.reduce((n, i) => n + i.qty, 0), add, setQty, clear,
+    items, count: items.reduce((n, i) => n + i.qty, 0), add, setQty, clear, coupon, setCoupon,
     menuOpen, setMenuOpen, cartOpen, setCartOpen, showToast,
-  }), [items, add, setQty, clear, menuOpen, cartOpen, showToast]);
+  }), [items, add, setQty, clear, coupon, setCoupon, menuOpen, cartOpen, showToast]);
 
   return (
-    <Ctx.Provider value={value}>
-      {children}
-      <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite">{toast}</div>
-    </Ctx.Provider>
+    <SiteCtx.Provider value={site}>
+      <Ctx.Provider value={value}>
+        {children}
+        <div className={`toast${toast ? ' is-visible' : ''}`} role="status" aria-live="polite">{toast}</div>
+      </Ctx.Provider>
+    </SiteCtx.Provider>
   );
 }
 
 export const useStore = () => useContext(Ctx);
+export const useSite = () => useContext(SiteCtx);
