@@ -1,49 +1,47 @@
-import Link from 'next/link';
+'use client';
 import Icon from './Icons';
-import { site, socialLinks } from '@/lib/site';
-
-const cols = [
-  ['Your journey', [['Take the hair test', '/hair-test/'], ['Shop products', '/collections/all-products/'], ['Customer stories', '/#stories'], ['Blogs', '/blogs/all/']]],
-  ['Company', [['Our story', '/pages/about-us/'], ['FAQs', '/pages/faq/'], ['Money back promise', '/pages/money-back-policy/']]],
-  ['Legal', [['Privacy policy', '/pages/privacy-policy/'], ['Terms of service', '/pages/terms-of-service/'], ['Return policy', '/pages/return-policy/']]],
-];
+import SmartLink from './SmartLink';
+import { useSite } from './Providers';
+import { contact } from '@/lib/contact';
+import { img } from '@/lib/media';
 
 export default function Footer() {
-  const socials = socialLinks();
+  const { settings, navigation } = useSite();
+  const c = contact(settings);
   return (
     <footer className="site-footer">
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <img src="/images/treya-logo-light.webp" alt="Treya" width="1002" height="692" loading="lazy" />
-            <p>Hair care built around you: a free hair test, a plan made for your hair, and real people to guide you.</p>
+            <img src={img(settings.logoFooter)} alt={settings.brandName} width="1002" height="692" loading="lazy" />
+            <p>{settings.footerAbout}</p>
           </div>
-          {cols.map(([h, links]) => (
-            <div className="footer-col" key={h}>
-              <h4>{h}</h4>
-              {links.map(([t, href]) => <Link key={t} href={href}>{t}</Link>)}
+          {navigation.footerColumns.map((col, i) => (
+            <div className="footer-col" key={i}>
+              <h4>{col.title}</h4>
+              {col.links.map((l, j) => <SmartLink key={j} href={l.link}>{l.label}</SmartLink>)}
             </div>
           ))}
           <div className="footer-col">
             <h4>Contact</h4>
-            <a href={site.emailHref}>{site.email}</a>
-            {site.phoneHref && <a href={site.phoneHref}>{site.phone}</a>}
-            {site.whatsappHref && <a href={site.whatsappHref}>WhatsApp</a>}
+            {c.emailHref && <a href={c.emailHref}>{c.email}</a>}
+            {c.phoneHref && <a href={c.phoneHref}>{c.phone}</a>}
+            {c.whatsappHref && <a href={c.whatsappHref}>WhatsApp</a>}
           </div>
         </div>
         <div className="footer-bottom">
           <div>
-            <p>{site.company}</p>
-            <p style={{ marginTop: 6 }}>© {new Date().getFullYear()} Treya. All rights reserved.</p>
-            <p style={{ marginTop: 6, fontSize: 12, color: 'rgba(255,250,238,0.6)' }}>Treya products are for cosmetic and wellness use. They are not meant to diagnose, treat or cure any disease. Results differ from person to person.</p>
+            {settings.company && <p>{settings.company}</p>}
+            <p style={{ marginTop: 6 }}>© {new Date().getFullYear()} {settings.brandName}. All rights reserved.</p>
+            {settings.disclaimer && <p style={{ marginTop: 6, fontSize: 12, color: 'rgba(255,250,238,0.6)' }}>{settings.disclaimer}</p>}
           </div>
-          {socials.length > 0 && (
+          {c.socials.length > 0 && (
             <div className="socials" style={{ marginTop: 0 }}>
-              {socials.map(([s, href]) => <a key={s} className="social" href={href} aria-label={s}><Icon name={s} /></a>)}
+              {c.socials.map(([s, href]) => <a key={s} className="social" href={href} aria-label={s} target="_blank" rel="noopener noreferrer"><Icon name={s} /></a>)}
             </div>
           )}
         </div>
-        <div className="footer-logo" aria-hidden="true">TREYA</div>
+        <div className="footer-logo" aria-hidden="true">{settings.brandName.toUpperCase()}</div>
       </div>
     </footer>
   );
