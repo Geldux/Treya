@@ -25,7 +25,7 @@ const friendly = (e) => {
   if (m.includes('duplicate key') && m.includes('slug')) return 'Another product already uses that web name. Please choose a different one.';
   if (m.includes('duplicate key') && m.includes('code')) return 'Another offer already uses that code.';
   if (m.includes('duplicate key') && m.includes('email')) return 'Someone with that email already has access.';
-  if (m.startsWith('Only the owner')) return m;
+  if (m.startsWith('Only the owner') || m.startsWith('Please choose')) return m;
   console.error(e);
   return 'Something went wrong while saving. Please try again.';
 };
@@ -137,7 +137,7 @@ export async function saveDoc(key, value, version, publish, force = false) {
   if (!def) return fail('Unknown section.');
   const { value: clean, errors } = sanitize(def.fields, value);
   if (errors.length) return { ok: false, error: errors[0], errors };
-  const goLive = publish || def.live;
+  const goLive = Boolean(publish || def.live);
   try {
     const out = await tx(async (c) => {
       const { rows } = await c.query('select version from site_content where key = $1 for update', [key]);
@@ -438,7 +438,7 @@ export async function resetTeamPassword(id, password) {
 // ---------------------------------------------------------------- own account
 
 export async function changePasswordAction(_prev, form) {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin(undefined, { allowTemp: true });
   const current = String(form.get('current') || '');
   const next = String(form.get('next') || '');
   const { rows } = await query('select password_hash from admins where id = $1', [admin.id]);
@@ -480,7 +480,7 @@ export async function disableTotp(password) {
 }
 
 export async function signOutEverywhere() {
-  const admin = await requireAdmin();
+  const admin = await requireAdmin(undefined, { allowTemp: true });
   await query('delete from sessions where admin_id = $1', [admin.id]);
   await audit(admin, 'Signed out on all devices');
   await endSession();
