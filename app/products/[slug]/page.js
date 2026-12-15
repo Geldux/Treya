@@ -14,7 +14,7 @@ export function generateStaticParams() { return products.map((p) => ({ slug: p.s
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const p = products.find((x) => x.slug === slug);
-  return p ? { title: p.short, description: p.subtitle } : {};
+  return p ? { title: p.name, description: p.subtitle } : {};
 }
 
 export default async function ProductPage({ params }) {
