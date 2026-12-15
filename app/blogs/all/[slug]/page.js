@@ -17,7 +17,7 @@ export default async function Post({ params }) {
         <img src={img(p.image)} alt="" />
         {p.body.map((t) => <p key={t}>{t}</p>)}
         <div className="ask-card" style={{ marginTop: 28 }}>
-          <div className="ask-card__text"><h2>Not sure what’s causing your hair fall?</h2><p>The free hair test takes a few minutes.</p><Link href="/hair-test/" className="btn btn-lime">TAKE THE HAIR TEST</Link></div>
+          <div className="ask-card__text"><h2>Not sure what’s causing your hair fall?</h2><p>The free hair test takes a few minutes.</p><Link href="/hair-test/" className="btn btn-primary">Take the hair test</Link></div>
         </div>
       </article>
     </>

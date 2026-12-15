@@ -4,7 +4,7 @@ import Reveal from '@/components/Reveal';
 import Sample from '@/components/Sample';
 import ProductCard from '@/components/ProductCard';
 import ResultsTimeline from '@/components/ResultsTimeline';
-import Icon, { GoogleMark } from '@/components/Icons';
+import Icon from '@/components/Icons';
 import { site } from '@/lib/site';
 import { img, heroStats, stories, rootCauses, researchPills, holistic, stagesMale, stagesFemale, steps, ingredients, reviews, products } from '@/lib/data';
 
@@ -40,8 +40,9 @@ export default function Home() {
             </div>
             <Reveal className="hero__content">
               <span className="pill-label">Hair care made for you</span>
-              <h1>Find what’s behind your hair fall, then fix it from the root</h1>
-              <Link href="/hair-test/" className="btn btn-lime" style={{ alignSelf: 'flex-start' }}>TAKE THE HAIR TEST</Link>
+              <h1>Find what’s behind your hair fall, then care for it from the root</h1>
+              <p className="hero__sub">A free two-minute hair test, a plan made for your hair, and a coach to guide you.</p>
+              <Link href="/hair-test/" className="btn btn-light">Take the free hair test</Link>
             </Reveal>
             <span className="hero__footnote">Photo is illustrative</span>
           </div>
@@ -50,7 +51,7 @@ export default function Home() {
               <div className="stat-tile" key={s.label}>
                 <b>{s.value}</b>
                 <span>{s.label} <Sample show={s.sample} /></span>
-                <span className="badge-ico">{s.icon === 'google' ? <GoogleMark /> : <Icon name={s.icon} />}</span>
+                <span className="badge-ico"><Icon name={s.icon === 'google' ? 'star' : s.icon} /></span>
               </div>
             ))}
           </div>
@@ -60,7 +61,7 @@ export default function Home() {
       {/* Success stories */}
       <section className="section" id="stories">
         <div className="container">
-          <Carousel label="Customer stories" head={<><span className="eyebrow">Real people, real routines</span><h2 className="h2">Customer stories <Sample /></h2></>}>
+          <Carousel kind="stories" label="Customer stories" head={<><span className="eyebrow">Real people, real routines</span><h2 className="h2">Customer stories <Sample /></h2></>}>
             {stories.map((s) => (
               <article className="story-card" key={s.id}>
                 <div className="story-card__photo">
@@ -82,9 +83,9 @@ export default function Home() {
       </section>
 
       {/* Root causes */}
-      <section className="section causes">
+      <section className="section" style={{ paddingTop: 16 }}>
         <div className="container">
-          <Carousel label="Root causes of hair fall" head={<><span className="eyebrow">Why hair falls</span><h2 className="h2">Hair fall rarely has just one cause</h2><p className="lead">Our hair test looks at six areas of your health and lifestyle together.</p></>}>
+          <Carousel kind="causes" label="Root causes of hair fall" head={<><span className="eyebrow">Why hair falls</span><h2 className="h2">Hair fall rarely has just one cause</h2><p className="lead">Our hair test looks at six areas of your health and lifestyle together.</p></>}>
             {rootCauses.map((c) => (
               <article className="cause-card" key={c.title}>
                 <img src={img(c.image)} alt="" loading="lazy" />
@@ -104,11 +105,10 @@ export default function Home() {
             <p className="lead">We track how people respond over months and keep improving the kits and advice we offer.</p>
             <div className="pills">
               {researchPills.map((p) => <span className="pill" key={p.text}><Icon name={p.icon} />{p.text}</span>)}
-              <Sample />
             </div>
             <Link href="/blogs/all/" className="link-underline">View our research <Icon name="arrowRight" size={16} /></Link>
           </Reveal>
-          <Carousel label="Before and after examples" light dots={false}>
+          <Carousel kind="ba" label="Before and after examples" light dots={false}>
             {stories.slice(0, 3).map((s) => (
               <article className="ba-card" key={s.id}>
                 <span className="ba-card__avatar"><img src={img(s.after)} alt="" loading="lazy" /></span>
@@ -124,14 +124,14 @@ export default function Home() {
       </section>
 
       {/* Questions */}
-      <section className="section after-green">
+      <section className="section">
         <div className="container">
           <Reveal className="ask-card">
             <div className="ask-card__text">
               <span className="eyebrow">Have questions?</span>
               <h2>Talk to a hair coach before you start</h2>
-              <p>Ask about your hair, the hair test or any product. We reply on WhatsApp.</p>
-              <a href={site.whatsappHref} className="btn btn-dark"><Icon name="whatsapp" size={20} /> Chat with us</a>
+              <p>Ask about your hair, the hair test or any product. Write to us and a hair coach will reply.</p>
+              <a href={site.emailHref} className="btn btn-dark"><Icon name="mail" size={20} /> Email {site.email}</a>
             </div>
             <img src={img('hair-coach')} alt="A Treya hair coach" loading="lazy" />
           </Reveal>
@@ -141,7 +141,7 @@ export default function Home() {
       {/* Holistic approach */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <Carousel label="Our approach" head={<><span className="eyebrow">Our approach</span><h2 className="h2">Three things working together</h2></>}>
+          <Carousel kind="holistic" label="Our approach" head={<><span className="eyebrow">Our approach</span><h2 className="h2">Three things working together</h2></>}>
             {holistic.map((h) => (
               <article className="holistic-card" key={h.title}>
                 <div className="holistic-card__text"><h3>{h.title}</h3><p>{h.text}</p></div>
@@ -197,7 +197,7 @@ export default function Home() {
       {/* How to get started */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <Carousel label="How to get started" head={<><span className="eyebrow">Getting started</span><h2 className="h2">How to get started</h2></>}>
+          <Carousel kind="steps" label="How to get started" head={<><span className="eyebrow">Getting started</span><h2 className="h2">How to get started</h2></>}>
             {steps.map((s) => (
               <article className="step-card" key={s.step}>
                 <span className="step-chip">{s.step}</span>
@@ -207,7 +207,7 @@ export default function Home() {
               </article>
             ))}
           </Carousel>
-          <div className="center" style={{ marginTop: 18 }}><Link href="/hair-test/" className="btn btn-lime">TAKE THE HAIR TEST</Link></div>
+          <div className="cta-row"><Link href="/hair-test/" className="btn btn-primary">Take the hair test</Link></div>
         </div>
       </section>
 
@@ -229,7 +229,7 @@ export default function Home() {
       {/* Ingredients */}
       <section className="section ingredients">
         <div className="container">
-          <Carousel label="Ingredients" head={<><span className="eyebrow gold">From nature</span><h2 className="h2">Ingredients we work with</h2></>}>
+          <Carousel kind="ing" label="Ingredients" head={<><span className="eyebrow gold">From nature</span><h2 className="h2">Ingredients we work with</h2></>}>
             {ingredients.map((g) => (
               <article className="ing-card" key={g.name}>
                 <img src={img(g.image)} alt="" loading="lazy" />
@@ -237,7 +237,7 @@ export default function Home() {
                 <p>{g.text}</p>
               </article>
             ))}
-            <Link href="/collections/all-products/" className="ing-card more"><b>00+</b><span>ingredients</span><span className="btn btn-outline">Explore all</span></Link>
+            <Link href="/collections/all-products/" className="ing-card more"><b>More in every kit</b><span>See what goes into each product</span><span className="btn btn-outline btn-sm">Explore products</span></Link>
           </Carousel>
         </div>
       </section>
@@ -253,11 +253,11 @@ export default function Home() {
               <Link href="/pages/money-back-policy/" className="btn btn-outline">Check eligibility</Link>
             </div>
             <svg className="seal" viewBox="0 0 200 200" role="img" aria-label="Money back promise seal">
-              <circle cx="100" cy="100" r="92" fill="#fff" stroke="#c9a23c" strokeWidth="4" strokeDasharray="6 6" />
-              <circle cx="100" cy="100" r="72" fill="#1f5a3a" />
-              <text x="100" y="92" textAnchor="middle" fill="#fff" fontSize="20" fontWeight="800" fontFamily="sans-serif">MONEY</text>
-              <text x="100" y="116" textAnchor="middle" fill="#fff" fontSize="20" fontWeight="800" fontFamily="sans-serif">BACK</text>
-              <text x="100" y="138" textAnchor="middle" fill="#c9a23c" fontSize="12" fontWeight="700" fontFamily="sans-serif">PROMISE</text>
+              <circle cx="100" cy="100" r="92" fill="#FFFAEE" stroke="#C59824" strokeWidth="4" strokeDasharray="6 6" />
+              <circle cx="100" cy="100" r="72" fill="#15400B" />
+              <text x="100" y="92" textAnchor="middle" fill="#FFFAEE" fontSize="20" fontWeight="800" fontFamily="sans-serif">MONEY</text>
+              <text x="100" y="116" textAnchor="middle" fill="#FFFAEE" fontSize="20" fontWeight="800" fontFamily="sans-serif">BACK</text>
+              <text x="100" y="138" textAnchor="middle" fill="#E2C46A" fontSize="12" fontWeight="700" fontFamily="sans-serif">PROMISE</text>
             </svg>
           </Reveal>
         </div>
@@ -266,7 +266,7 @@ export default function Home() {
       {/* Reviews */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <Carousel label="Reviews" head={<div className="g-head"><span className="g-logo"><GoogleMark /></span><div><h2 className="h2">What people say</h2><span className="stars">★★★★★</span> <Sample /></div></div>}>
+          <Carousel kind="reviews" label="Reviews" head={<div className="g-head"><span className="g-logo"><Icon name="star" /></span><div><h2 className="h2">What people say</h2><span className="stars">★★★★★</span> <Sample /></div></div>}>
             {reviews.map((r, i) => (
               <article className="review-card" key={i}>
                 <span className="stars" aria-label="5 out of 5 stars">★★★★★</span>
@@ -281,10 +281,10 @@ export default function Home() {
       {/* Products */}
       <section className="section" style={{ paddingTop: 0 }}>
         <div className="container">
-          <Carousel label="Hair essentials" head={<><span className="eyebrow">Shop</span><h2 className="h2">Hair essentials</h2></>}>
+          <Carousel kind="products" label="Hair essentials" head={<><span className="eyebrow">Shop</span><h2 className="h2">Hair essentials</h2></>}>
             {products.map((p) => <ProductCard p={p} key={p.slug} />)}
           </Carousel>
-          <div className="center" style={{ marginTop: 18 }}><Link href="/collections/all-products/" className="btn btn-outline">View all products</Link></div>
+          <div className="cta-row"><Link href="/collections/all-products/" className="btn btn-outline">View all products</Link></div>
         </div>
       </section>
     </>

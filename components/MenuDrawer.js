@@ -1,9 +1,9 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
-import Icon, { Wordmark } from './Icons';
+import Icon from './Icons';
 import { useStore } from './Providers';
-import { site } from '@/lib/site';
+import { site, socialLinks } from '@/lib/site';
 import { products } from '@/lib/data';
 
 function Row({ href, icon, label, sub, onNav }) {
@@ -35,12 +35,12 @@ export default function MenuDrawer() {
       <div className={`overlay${menuOpen ? ' is-open' : ''}`} onClick={close} aria-hidden="true" />
       <nav className={`menu-drawer${menuOpen ? ' is-open' : ''}`} aria-label="Main menu" role="dialog" aria-modal="true" aria-hidden={!menuOpen} inert={!menuOpen ? true : undefined}>
         <div className="menu-drawer__top">
-          <Link href="/" onClick={close} aria-label="Treya home"><Wordmark dark /></Link>
-          <button ref={closeRef} className="icon-btn" style={{ color: 'var(--ink)' }} aria-label="Close menu" onClick={close}><Icon name="close" /></button>
+          <Link href="/" className="logo" onClick={close} aria-label="Treya home"><img src="/images/treya-logo-mark.webp" alt="Treya" width="640" height="345" /></Link>
+          <button ref={closeRef} className="icon-btn" aria-label="Close menu" onClick={close}><Icon name="close" /></button>
         </div>
         <div className="menu-grid">
           <div>
-            <Row href={site.whatsappHref} icon="whatsapp" label="Chat on WhatsApp" />
+            {site.whatsappHref && <Row href={site.whatsappHref} icon="whatsapp" label="Chat on WhatsApp" />}
             <Row href="/pages/return-policy/" icon="refund" label="Returns & Refunds" onNav={close} />
             <Row href="/hair-test/" icon="test" label="Take the Hair Test" onNav={close} />
             <Group icon="science" label="Hair Science">
@@ -61,16 +61,17 @@ export default function MenuDrawer() {
           </div>
           <div>
             <Row href="/pages/about-us/" icon="leaf" label="Our Story" onNav={close} />
-            <Row href={`mailto:${site.email}`} icon="mail" label="Email us" sub={site.email} />
-            <Row href={site.phoneHref} icon="phone" label="Call us" sub={site.phone} />
-            <p style={{ fontWeight: 800, color: 'var(--ink)', marginTop: 18 }}>Download the app</p>
-            <div className="store-badges">
-              <a className="store-badge" href={site.playStoreHref}><Icon name="play" size={18} /><span>GET IT ON<b>Google Play</b></span></a>
-              <a className="store-badge" href={site.appStoreHref}><Icon name="apple" size={18} /><span>Download on the<b>App Store</b></span></a>
+            <Row href={site.emailHref} icon="mail" label="Email us" sub={site.email} />
+            {site.phoneHref && <Row href={site.phoneHref} icon="phone" label="Call us" sub={site.phone} />}
+            <Row href="/pages/faq/" icon="help" label="FAQs" onNav={close} />
+            <div className="menu-cta">
+              <Link href="/hair-test/" className="btn btn-primary btn-block" onClick={close}>Take the hair test</Link>
             </div>
-            <div className="socials">
-              {['instagram', 'youtube', 'facebook', 'linkedin', 'x'].map((s) => <a key={s} className="social" href={site.social[s]} aria-label={s}><Icon name={s} /></a>)}
-            </div>
+            {socialLinks().length > 0 && (
+              <div className="socials">
+                {socialLinks().map(([s, href]) => <a key={s} className="social" href={href} aria-label={s}><Icon name={s} /></a>)}
+              </div>
+            )}
           </div>
         </div>
       </nav>

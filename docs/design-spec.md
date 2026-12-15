@@ -11,16 +11,27 @@ Treya follows the page structure, section order, layout, motion and colour feel 
 
 ## Design tokens
 
+All colours, fonts and radii live at the top of `app/globals.css`. Change them there to restyle the whole site.
+
 | Token | Value | Used for |
 | --- | --- | --- |
-| `--charcoal` | #3d3d3d | Header on scroll, dark buttons, footer |
-| `--lime` / `--lime-border` | #c2d84f / #93ad35 | Main call to action |
-| `--olive` | #73812a | Section eyebrows |
-| `--cream` | #fbf6e6 | Cause cards, results panel, ingredients band |
-| `--green-1` / `--green-2` | #2b5a41 / #4d8566 | Research band, hair science card |
-| `--grey-card` | #f4f4f4 | Step, product and money back cards |
-| `--yellow-track` | #f2e7b2 | Male and female switch on the results panel |
-| Radii | 32 / 24 / 16 / 10 px | Hero, large cards, cards, buttons |
+| `--ivory` | #FFFAEE | Page background, header |
+| `--sand` / `--sand-2` | #F5EDDA / #ECE2C6 | Soft panels: questions card, results, ingredients band |
+| `--forest` | #15400B | Main buttons, research band, footer |
+| `--leaf` / `--leaf-text` | #5F9415 / #4A760F | Accents; `--leaf-text` is the version dark enough for small text |
+| `--gold` / `--gold-text` | #C59824 / #7A5E0E | Decorative gold (seal, cart badge); `--gold-text` for small gold text |
+| `--ink` / `--text` / `--muted` | #182B1C / #3A4A3D / #5F7060 | Headings, body text, small print |
+| Fonts | Fraunces (headings), Manrope (body) | Loaded with next/font |
+| Radii | 28 / 22 / 16 / 12 px | Hero, large cards, cards, small parts |
+
+Every text colour passes WCAG AA contrast on its background. Plain gold and leaf are too light for small text, so use the `-text` versions there.
+
+### Phone layout rules
+
+- Carousel slides take their width from `--sw` on the carousel (classes `c-stories`, `c-products` and so on), never from their own content, so a long word can never push the page wider than the screen.
+- Grids use `minmax(0, 1fr)` columns and `min-width: 0` children for the same reason.
+- `body { overflow-x: clip }` is a last safety net; it keeps the sticky header working.
+- Touch targets are at least 44 px.
 
 ## Homepage, top to bottom
 
@@ -63,7 +74,7 @@ Mobile: a lime "Take the hair test" bar slides up from the bottom once you scrol
 
 ## Images
 
-All site images are in `public/images/` as WebP, made from Su's image pack and logo. Names say what they show (`hero-wellness`, `cause-scalp`, `stage-3`, `product-shampoo`, `story-1-before` and so on). To swap one, keep the same file name.
+All site images are in `public/images/` as WebP, made from Su's image pack and logo. Names say what they show (`hero-wellness`, `cause-scalp`, `stage-3`, `product-shampoo`, `story-1-before` and so on). To swap one, keep the same file name. Logos: `treya-logo-mark` (header), `treya-logo-light` (footer, on forest), `treya-logo` (full lockup). Each product has a `-detail` close-up used in its gallery. There is no app yet, so no app images or store badges are used.
 
 The before and after pictures and stage pictures are illustrative AI images, and the site labels them that way.
 
@@ -71,9 +82,9 @@ The before and after pictures and stage pictures are illustrative AI images, and
 
 Shown with a yellow "Sample" tag on the site (switch tags off in `lib/site.js` once real content is in):
 
-- Hero numbers, research numbers, ingredient count.
+- Hero numbers.
 - Customer stories, reviews and the three hero stats are demo content with names and numbers made up for now, and each keeps a "Sample" badge. Before launch, use only real customers' words, with their consent, and real figures.
 - Prices are demo prices (MRP and selling price) for six products and two kits, along with product names, sizes and descriptions in `lib/data.js`.
-- Phone, email, WhatsApp link, app store links, social links, company name and address in `lib/site.js`.
+- Phone, WhatsApp link and social links in `lib/site.js`. Each stays hidden on the site until it is filled in. Contact email is info@treya.com. Confirm the company name and address.
 - Money back, privacy, terms and return policy wording in `lib/pages.js`.
 - Payments and order handling (not built).

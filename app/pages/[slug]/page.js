@@ -18,11 +18,11 @@ export default async function InfoPage({ params }) {
         <h1>{p.title}</h1>
         {p.draft && <div className="callout">This page is a placeholder. Please add wording that suits Treya before the site goes live.</div>}
         <p>{p.intro}</p>
-        {p.logo && <img src={img('treya-logo-full')} alt="Treya logo" style={{ maxWidth: 320, borderRadius: 16, margin: '20px 0' }} />}
+        {p.logo && <img className="logo-block" src={img('treya-logo')} alt="Treya logo" width="1002" height="692" />}
         {p.sections.map(([h, paras]) => (
           <section key={h}><h2>{h}</h2>{paras.map((t) => <p key={t}>{t}</p>)}</section>
         ))}
-        {slug === 'about-us' && <Link href="/hair-test/" className="btn btn-lime" style={{ marginTop: 16 }}>TAKE THE HAIR TEST</Link>}
+        {slug === 'about-us' && <Link href="/hair-test/" className="btn btn-primary" style={{ marginTop: 16 }}>Take the hair test</Link>}
       </div>
     </>
   );

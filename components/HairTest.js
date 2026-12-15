@@ -7,7 +7,7 @@ import { hairTest, products, img } from '@/lib/data';
 // Front end only: answers stay in this page's memory and are never stored or sent anywhere.
 function recommend(a) {
   const picks = new Set(['scalp-oil', 'shampoo']);
-  if (a.concern === 'Thinning' || a.concern === 'Slow growth' || ['Stage 3', 'Stage 4'].includes(a.stage)) picks.add('hair-serum');
+  if (a.concern === 'Thinning' || a.concern === 'Slow growth' || ['Stage 3', 'Stage 4', 'Widening part', 'Visible scalp'].includes(a.stage)) picks.add('hair-serum');
   if (a.diet === 'Vegan' || a.diet === 'Vegetarian' || a.stress === 'High' || a.sleep === 'Less than 5') picks.add('herb-capsules');
   if (a.scalp === 'Itchy or flaky' || a.concern === 'Dandruff or itchy scalp') picks.add('herb-powder');
   if (a.scalp === 'Dry') picks.add('conditioner');
@@ -26,7 +26,7 @@ export default function HairTest() {
         <h1>Let’s understand your hair</h1>
         <p>Ten quick questions about your hair, scalp and routine. It takes about two minutes.</p>
         <p className="note">Your answers stay on this page. Nothing is saved or sent anywhere.</p>
-        <button className="btn btn-lime" onClick={() => setI(0)}>START THE TEST</button>
+        <button className="btn btn-primary" onClick={() => setI(0)}>Start the test</button>
       </div>
     );
   }
@@ -43,7 +43,7 @@ export default function HairTest() {
           {kit.map((p) => (
             <div className="product-card" key={p.slug}>
               <Link href={`/products/${p.slug}/`} className="product-card__img"><img src={img(p.image)} alt={p.name} /></Link>
-              <h3>{p.short}</h3>
+              <h3><Link href={`/products/${p.slug}/`}>{p.short}</Link></h3>
               <AddToCart slug={p.slug} />
             </div>
           ))}
@@ -54,6 +54,7 @@ export default function HairTest() {
   }
 
   const q = hairTest[i];
+  const opts = answers.gender === 'Female' && q.optionsFemale ? q.optionsFemale : q.options;
   const chosen = answers[q.id];
   const pick = (v) => { setAnswers({ ...answers, [q.id]: v }); setTimeout(() => setI(i + 1), 180); };
 
@@ -63,7 +64,7 @@ export default function HairTest() {
       <p className="note" style={{ marginBottom: 6 }}>Question {i + 1} of {total}</p>
       <h1 id="q">{q.q}</h1>
       <div className={`options${q.type === 'image' ? ' images' : ''}`} role="group" aria-labelledby="q">
-        {q.options.map((o) => {
+        {opts.map((o) => {
           const [label, image] = Array.isArray(o) ? o : [o];
           return (
             <button key={label} className="option" aria-pressed={chosen === label} onClick={() => pick(label)}>

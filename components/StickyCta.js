@@ -16,7 +16,7 @@ export default function StickyCta() {
   if (hidden) return null;
   return (
     <div className={`sticky-cta${show ? ' is-visible' : ''}`}>
-      <Link href="/hair-test/" className="btn btn-lime" tabIndex={show ? 0 : -1}>TAKE THE HAIR TEST</Link>
+      <Link href="/hair-test/" className="btn btn-primary" tabIndex={show ? 0 : -1}>Take the hair test</Link>
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { Children, useCallback, useEffect, useRef, useState } from 'react';
 import Icon from './Icons';
 
 // Manual carousel: swipe, drag the trackpad, or use the arrows. It never moves on its own.
-export default function Carousel({ head, label, light = false, dots = true, children, className = '' }) {
+export default function Carousel({ head, label, light = false, dots = true, children, className = '', kind = '' }) {
   const track = useRef(null);
   const [atStart, setAtStart] = useState(true);
   const [atEnd, setAtEnd] = useState(false);
@@ -51,10 +51,10 @@ export default function Carousel({ head, label, light = false, dots = true, chil
   );
 
   return (
-    <div className={`carousel ${className}`} role="region" aria-roledescription="carousel" aria-label={label}>
+    <div className={`carousel${kind ? ` c-${kind}` : ''}${light ? ' on-dark' : ''} ${className}`} role="region" aria-roledescription="carousel" aria-label={label}>
       {head ? <div className="section-head"><div>{head}</div>{arrows}</div> : <div className="section-head" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>{arrows}</div>}
       <div className="carousel__track" ref={track} tabIndex={0} onKeyDown={(e) => { if (e.key === 'ArrowRight') { e.preventDefault(); step(1); } if (e.key === 'ArrowLeft') { e.preventDefault(); step(-1); } }}>
-        {Children.map(children, (c, i) => <div role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${Children.count(children)}`}>{c}</div>)}
+        {Children.toArray(children).filter(Boolean).map((c, i, all) => <div key={i} className="slide" role="group" aria-roledescription="slide" aria-label={`${i + 1} of ${all.length}`}>{c}</div>)}
       </div>
       {dots && pages > 1 && (
         <div className="dots">

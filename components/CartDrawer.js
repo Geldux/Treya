@@ -54,7 +54,7 @@ export default function CartDrawer() {
         {items.length > 0 && (
           <div className="cart-drawer__foot">
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, color: 'var(--ink)' }}><span>Subtotal</span><span>{inr(cartTotal(items))}</span></div>
-            <Link href="/cart/" className="btn btn-lime btn-block" onClick={close}>VIEW CART</Link>
+            <Link href="/cart/" className="btn btn-primary btn-block" onClick={close}>View cart</Link>
             <p className="note">Payments are not switched on yet. No money is taken on this site.</p>
           </div>
         )}

@@ -24,6 +24,7 @@ const P = {
   leaf: <><path d="M5 19c0-8 6-14 14-14 0 8-6 14-14 14z" /><path d="M5 19l8-8" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2" /><path d="M4 7l8 6 8-6" /></>,
   phone: <path d="M6.5 3.5h3l1.5 4-2 1.3a11 11 0 0 0 6.2 6.2l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.5 5.7a2 2 0 0 1 2-2.2z" />,
+  help: <><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.4a2.5 2.5 0 1 1 3.4 2.3c-.6.3-1 .8-1 1.5v.6" /><path d="M12 16.8v.2" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   instagram: <><rect x="4" y="4" width="16" height="16" rx="4.5" /><circle cx="12" cy="12" r="3.6" /><circle cx="16.8" cy="7.2" r="0.8" fill="currentColor" /></>,
@@ -32,8 +33,6 @@ const P = {
   linkedin: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 10.5V16M8 8v.01M11.5 16v-5.5M11.5 13c0-1.6 1-2.6 2.3-2.6s2.2.9 2.2 2.6V16" /></>,
   x: <path d="M5 5l14 14M19 5L5 19" />,
   sparkle: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M18 6l-2.5 2.5M8.5 15.5L6 18" />,
-  apple: <path d="M15.5 4c-1 .1-2.2.8-2.8 1.6-.6.7-1 1.8-.9 2.7 1.1 0 2.2-.6 2.8-1.4.7-.8 1-1.8.9-2.9zM18.4 16.4c-.5 1.1-.8 1.6-1.4 2.6-.9 1.4-2.2 3-3.7 3-1.4 0-1.7-.9-3.6-.9s-2.3.9-3.6.9c-1.5 0-2.7-1.5-3.6-2.9-2.5-3.8-2.7-8.2-1.2-10.6 1.1-1.7 2.8-2.7 4.4-2.7s2.7.9 4.1.9c1.3 0 2.1-.9 4.1-.9 1.4 0 2.9.8 4 2.1-3.5 1.9-2.9 6.9.5 8.5z" fill="currentColor" stroke="none" />,
-  play: <path d="M5 3.5l14 8.5-14 8.5z" fill="currentColor" stroke="none" />,
 };
 
 export default function Icon({ name, size, className, title }) {

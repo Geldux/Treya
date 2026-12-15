@@ -21,7 +21,11 @@ export default async function ProductPage({ params }) {
   const { slug } = await params;
   const p = products.find((x) => x.slug === slug);
   if (!p) notFound();
-  const gallery = [img(p.image), img('ingredients-board'), img('products-group'), img('ingredient-rosemary')];
+  const gallery = (p.gallery || [p.image]).map(img);
+  const kit = p.slug.endsWith('-kit');
+  const benefitImg = kit ? 'ingredients-board' : p.gallery[2];
+  const howImg = kit ? 'products-group' : p.gallery[1];
+  const off = p.mrp > p.price ? Math.round((1 - p.price / p.mrp) * 100) : 0;
   return (
     <>
       <Breadcrumbs trail={[['Home', '/'], ['Products', '/collections/all-products/'], [p.short]]} />
@@ -31,41 +35,44 @@ export default async function ProductPage({ params }) {
           <div className="pdp__info">
             <h1>{p.name}</h1>
             <p className="pdp__sub">{p.subtitle}</p>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-              <span className="g-logo" style={{ width: 44, height: 44 }}><Icon name="leaf" size={22} /></span>
-              <span style={{ fontWeight: 800, color: 'var(--ink)', letterSpacing: '0.04em', fontSize: 14 }}>MADE WITH HERBAL INGREDIENTS</span>
+            <span className="pdp__badge"><span><Icon name="leaf" /></span>Made with herbal ingredients</span>
+            <div className="pdp__pricebox">
+              <p className="pdp__price">{inr(p.price)}{off > 0 && <><small>MRP <s>{inr(p.mrp)}</s></small><span className="off">{off}% off</span></>}</p>
+              <div className="pdp__meta"><span className="note">Incl. of all taxes</span><span className="note">Net quantity: {p.size}</span></div>
             </div>
-            <span className="note">Incl. of all taxes</span>
-            <p className="pdp__price">{inr(p.price)}{p.mrp > p.price && <> <small>MRP: <s>{inr(p.mrp)}</s></small> <span className="off">{Math.round((1 - p.price / p.mrp) * 100)}% off</span></>}</p>
-            <p>Net quantity: {p.size}</p>
             <div className="pdp__actions">
-              <AddToCart slug={p.slug} className="btn btn-lime btn-block">ADD TO CART</AddToCart>
+              <AddToCart slug={p.slug} className="btn btn-primary btn-block">Add to cart</AddToCart>
               <p className="note">Payments are not switched on yet. No money is taken on this site.</p>
+            </div>
+            <div className="pdp__perks">
+              <div><Icon name="leaf" />Herbal blend</div>
+              <div><Icon name="people" />Coach support</div>
+              <div><Icon name="shield" />Money back promise</div>
             </div>
           </div>
         </div>
 
         <section className="pdp-block">
-          <img src={img('ingredients-board')} alt="" loading="lazy" />
-          <div><h2 className="h2" style={{ marginBottom: 12 }}>Benefits</h2><Accordion items={p.benefits} compact defaultOpen={0} /></div>
+          <img src={img(benefitImg)} alt="" loading="lazy" />
+          <div><h2 className="h2">Benefits</h2><Accordion items={p.benefits} compact defaultOpen={0} /></div>
         </section>
-        <section className="pdp-block">
-          <div><h2 className="h2" style={{ marginBottom: 12 }}>How does it work?</h2><Accordion items={p.howTo} compact defaultOpen={0} /></div>
-          <img src={img(p.image)} alt="" loading="lazy" />
+        <section className="pdp-block flip">
+          <img src={img(howImg)} alt="" loading="lazy" />
+          <div><h2 className="h2">How to use it</h2><Accordion items={p.howTo} compact defaultOpen={0} /></div>
         </section>
-        <section className="pdp-block" style={{ gridTemplateColumns: '1fr' }}>
-          <div><h2 className="h2" style={{ marginBottom: 12 }}>FAQ’s</h2><Accordion items={productFaqs} compact /></div>
+        <section className="pdp-block single">
+          <div><h2 className="h2">Questions</h2><Accordion items={productFaqs} compact /></div>
         </section>
 
         <section className="section" style={{ paddingTop: 0 }}>
-          <Carousel label="Reviews" head={<h2 className="h2">The result <Sample /></h2>}>
+          <Carousel kind="reviews" label="Reviews" head={<h2 className="h2">What people say <Sample /></h2>}>
             {reviews.map((r, i) => (
               <article className="review-card" key={i}><span className="stars">★★★★★</span><p>{r.text}</p><b>{r.name}</b></article>
             ))}
           </Carousel>
         </section>
         <section className="section" style={{ paddingTop: 0 }}>
-          <Carousel label="More products" head={<h2 className="h2">You may also like</h2>}>
+          <Carousel kind="products" label="More products" head={<h2 className="h2">You may also like</h2>}>
             {products.filter((x) => x.slug !== p.slug).map((x) => <ProductCard p={x} key={x.slug} />)}
           </Carousel>
         </section>
