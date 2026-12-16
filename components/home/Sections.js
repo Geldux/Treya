@@ -1,6 +1,5 @@
 import Carousel from '@/components/Carousel';
 import Reveal from '@/components/Reveal';
-import Sample from '@/components/Sample';
 import ProductCard from '@/components/ProductCard';
 import { cardProduct } from '@/lib/pricing';
 import ResultsTimeline from '@/components/ResultsTimeline';
@@ -9,6 +8,11 @@ import Icon from '@/components/Icons';
 import { pic } from '@/lib/image';
 
 import { contact } from '@/lib/contact';
+// Hide legacy placeholder captions in saved homepage content as well as defaults.
+const caption = (value) => typeof value === 'string' && (
+  /illustrat(?:ive|ion|ed)/i.test(value) ||
+  /^(?:model photos?|photo is illustrative|photos feature models\.?|hair changes differ for every person and depend on regular use of the full plan\.?)$/i.test(value.trim())
+) ? '' : value;
 const srcOnly = ({ srcSet, src, sizes }) => ({ srcSet: srcSet || src, sizes });
 
 // Each homepage section the admin can edit, hide or move. Every text comes from the
@@ -38,6 +42,7 @@ const Head = ({ s, extra, light, eyebrowClass = '' }) => (
 const paras = (t) => String(t || '').split(/\n\s*\n/).filter(Boolean);
 
 function Hero({ s }) {
+  const stats = (s.stats || []).filter((st) => !st.sample);
   return (
     <section className="home-top">
       <div className="container hero-wrap">
@@ -54,14 +59,14 @@ function Hero({ s }) {
             {s.text && <p className="hero__sub">{s.text}</p>}
             <Btn b={s.button} className="btn btn-light" />
           </Reveal>
-          {s.footnote && <span className="hero__footnote">{s.footnote}</span>}
+          {caption(s.footnote) && <span className="hero__footnote">{caption(s.footnote)}</span>}
         </div>
-        {s.stats?.length > 0 && (
+        {stats.length > 0 && (
           <div className="hero-stats">
-            {s.stats.map((st, i) => (
+            {stats.map((st, i) => (
               <div className="stat-tile" key={i}>
                 <b>{st.value}</b>
-                <span>{st.label} <Sample show={st.sample} /></span>
+                <span>{st.label}</span>
                 <span className="badge-ico"><Icon name={st.icon || 'star'} /></span>
               </div>
             ))}
@@ -73,10 +78,11 @@ function Hero({ s }) {
 }
 
 function Stories({ s }) {
+  if (s.sample || !s.items?.length) return null;
   return (
     <section className="section" id="stories">
       <div className="container">
-        <Carousel kind="stories" label={s.title || 'Stories'} head={<Head s={{ ...s, text: '' }} extra={<> <Sample show={s.sample} /></>} />}>
+        <Carousel kind="stories" label={s.title || 'Stories'} head={<Head s={{ ...s, text: '' }} />}>
           {s.items.map((it, i) => (
             <article className="story-card" key={i}>
               <div className="story-card__photo">
@@ -90,7 +96,7 @@ function Stories({ s }) {
             </article>
           ))}
         </Carousel>
-        {s.note && <p className="illus-note">{s.note}</p>}
+        {caption(s.note) && <p className="illus-note">{caption(s.note)}</p>}
       </div>
     </section>
   );
@@ -114,6 +120,7 @@ function Causes({ s }) {
 }
 
 function Research({ s }) {
+  const pairs = (s.pairs || []).filter((p) => !/^story-\d+-/.test(String(p.before)));
   return (
     <section className="research">
       <div className="container research__grid">
@@ -122,16 +129,16 @@ function Research({ s }) {
           {s.pills?.length > 0 && <div className="pills">{s.pills.map((p, i) => <span className="pill" key={i}><Icon name={p.icon || 'leaf'} />{p.text}</span>)}</div>}
           {s.link?.label && <SmartLink href={s.link.link} className="link-underline">{s.link.label} <Icon name="arrowRight" size={16} /></SmartLink>}
         </Reveal>
-        {s.pairs?.length > 0 && (
+        {pairs.length > 0 && (
           <Carousel kind="ba" label="Before and after examples" light dots={false}>
-            {s.pairs.map((p, i) => (
+            {pairs.map((p, i) => (
               <article className="ba-card" key={i}>
                 <span className="ba-card__avatar"><img {...pic(p.after, '64px', 160)} alt="" loading="lazy" decoding="async" /></span>
                 <div className="ba-card__pair">
                   <figure><figcaption>BEFORE</figcaption><img {...pic(p.before, '(min-width: 900px) 15vw, 40vw', 640)} alt="Before photo" loading="lazy" decoding="async" /></figure>
                   <figure><figcaption>AFTER</figcaption><img {...pic(p.after, '(min-width: 900px) 15vw, 40vw', 640)} alt="After photo" loading="lazy" decoding="async" /></figure>
                 </div>
-                {s.note && <p className="illus-note">{s.note}</p>}
+                {caption(s.note) && <p className="illus-note">{caption(s.note)}</p>}
               </article>
             ))}
           </Carousel>
@@ -207,7 +214,7 @@ function Timeline({ s }) {
       <div className="container">
         <Reveal className="results-panel">
           <div className="center"><Head s={s} /></div>
-          <div style={{ marginTop: 24 }}><ResultsTimeline men={s.men} women={s.women} note={s.note} /></div>
+          <div style={{ marginTop: 24 }}><ResultsTimeline men={s.men} women={s.women} note={caption(s.note)} /></div>
         </Reveal>
       </div>
     </section>
@@ -297,11 +304,11 @@ function PromiseSection({ s }) {
 }
 
 export function ReviewsCarousel({ title, reviews, big = false }) {
-  if (!reviews.items?.length) return null;
+  if (reviews.sample || !reviews.items?.length) return null;
   const stars = (n) => '★★★★★'.slice(0, Math.max(1, Math.min(5, n || 5)));
   const head = big
-    ? <div className="g-head"><span className="g-logo"><Icon name="star" /></span><div><h2 className="h2">{title}</h2><span className="stars">★★★★★</span> <Sample show={reviews.sample} /></div></div>
-    : <h2 className="h2">{title} <Sample show={reviews.sample} /></h2>;
+    ? <div className="g-head"><span className="g-logo"><Icon name="star" /></span><div><h2 className="h2">{title}</h2><span className="stars">★★★★★</span></div></div>
+    : <h2 className="h2">{title}</h2>;
   return (
     <Carousel kind="reviews" label="Reviews" head={head}>
       {reviews.items.map((r, i) => (
