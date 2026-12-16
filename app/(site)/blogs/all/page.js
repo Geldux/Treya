@@ -1,8 +1,8 @@
 import Link from 'next/link';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import { getSite } from '@/lib/server/content';
-import { img } from '@/lib/media';
-export const metadata = { title: 'Blogs' };
+import { pic } from '@/lib/image';
+export const metadata = { title: 'Blogs', description: 'Simple, honest reads on hair, scalp, food and routine.', alternates: { canonical: '/blogs/all/' } };
 const fmt = (d) => { const t = new Date(d); return Number.isNaN(t.getTime()) ? '' : t.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }); };
 export default async function Blogs() {
   const { blog } = await getSite();
@@ -14,7 +14,7 @@ export default async function Blogs() {
         <div className="blog-grid">
           {blog.posts.map((p) => (
             <Link href={`/blogs/all/${p.slug}/`} className="blog-card" key={p.slug}>
-              {p.image && <img src={img(p.image)} alt="" loading="lazy" />}
+              {p.image && <img {...pic(p.image, '(min-width: 900px) 33vw, 92vw', 828)} alt="" loading="lazy" decoding="async" />}
               <div className="blog-card__body"><span className="meta">{[fmt(p.date), p.readTime].filter(Boolean).join(' · ')}</span><h2>{p.title}</h2><p>{p.excerpt}</p></div>
             </Link>
           ))}

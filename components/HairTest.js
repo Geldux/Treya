@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import AddToCart from './AddToCart';
 import { useSite } from './Providers';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
 
 // Answers stay in this page's memory and are never stored or sent anywhere.
 // Each answer can suggest products; the admin sets these in the hair test editor.
@@ -47,7 +47,7 @@ export default function HairTest({ test }) {
         <div className="product-grid">
           {kit.map((p) => (
             <div className="product-card" key={p.slug}>
-              <Link href={`/products/${p.slug}/`} className="product-card__img"><img src={img(p.images?.[0])} alt={p.name} /></Link>
+              <Link href={`/products/${p.slug}/`} className="product-card__img"><img {...pic(p.images?.[0], '(min-width: 900px) 25vw, 50vw', 640)} alt={p.name} loading="lazy" decoding="async" /></Link>
               <h3><Link href={`/products/${p.slug}/`}>{p.short || p.name}</Link></h3>
               <AddToCart slug={p.slug} />
             </div>
@@ -71,7 +71,7 @@ export default function HairTest({ test }) {
       <div className={`options${q.type === 'image' ? ' images' : ''}`} role="group" aria-labelledby="q">
         {opts.map((o) => (
           <button key={o.label} className="option" aria-pressed={chosen === o.label} onClick={() => pick(o.label)}>
-            {q.type === 'image' && o.image && <img src={img(o.image)} alt="" />}{o.label}
+            {q.type === 'image' && o.image && <img {...pic(o.image, '120px', 256)} alt="" decoding="async" />}{o.label}
           </button>
         ))}
       </div>

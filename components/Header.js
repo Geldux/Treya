@@ -5,7 +5,7 @@ import Icon from './Icons';
 import SmartLink from './SmartLink';
 import { useStore, useSite } from './Providers';
 import { contact } from '@/lib/contact';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -24,7 +24,7 @@ export default function Header() {
     <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="site-header__inner">
         <Link href="/" className="logo" aria-label={`${settings.brandName} home`}>
-          <img src={img(settings.logo)} alt={settings.brandName} width="640" height="345" />
+          <img {...pic(settings.logo, '(min-width: 900px) 104px, 82px', 256)} alt={settings.brandName} width="640" height="345" fetchPriority="high" />
         </Link>
         <nav className="site-nav" aria-label="Main">
           {navigation.headerLinks.map((l, i) => <SmartLink key={i} href={l.link}>{l.label}</SmartLink>)}

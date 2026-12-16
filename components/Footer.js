@@ -3,7 +3,7 @@ import Icon from './Icons';
 import SmartLink from './SmartLink';
 import { useSite } from './Providers';
 import { contact } from '@/lib/contact';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
 
 export default function Footer() {
   const { settings, navigation } = useSite();
@@ -13,17 +13,17 @@ export default function Footer() {
       <div className="container">
         <div className="footer-grid">
           <div className="footer-brand">
-            <img src={img(settings.logoFooter)} alt={settings.brandName} width="1002" height="692" loading="lazy" />
+            <img {...pic(settings.logoFooter, '170px', 384)} alt={settings.brandName} width="1002" height="692" loading="lazy" decoding="async" />
             <p>{settings.footerAbout}</p>
           </div>
           {navigation.footerColumns.map((col, i) => (
             <div className="footer-col" key={i}>
-              <h4>{col.title}</h4>
+              <h2 className="footer-col__title">{col.title}</h2>
               {col.links.map((l, j) => <SmartLink key={j} href={l.link}>{l.label}</SmartLink>)}
             </div>
           ))}
           <div className="footer-col">
-            <h4>Contact</h4>
+            <h2 className="footer-col__title">Contact</h2>
             {c.emailHref && <a href={c.emailHref}>{c.email}</a>}
             {c.phoneHref && <a href={c.phoneHref}>{c.phone}</a>}
             {c.whatsappHref && <a href={c.whatsappHref}>WhatsApp</a>}
@@ -41,7 +41,7 @@ export default function Footer() {
             </div>
           )}
         </div>
-        <div className="footer-logo" aria-hidden="true">{settings.brandName.toUpperCase()}</div>
+        <div className="footer-logo" aria-hidden="true" data-text={settings.brandName.toUpperCase()} />
       </div>
     </footer>
   );

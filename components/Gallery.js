@@ -1,6 +1,7 @@
 'use client';
 import { useRef, useState } from 'react';
 import Icon from './Icons';
+import { pic } from '@/lib/image';
 
 // Product photos: swipe the main image, use the arrows, or tap a thumbnail.
 export default function Gallery({ images, alt }) {
@@ -19,7 +20,7 @@ export default function Gallery({ images, alt }) {
           startX.current = null;
         }}
       >
-        <img src={images[i]} alt={i === 0 ? alt : `${alt}, photo ${i + 1}`} width="800" height="800" />
+        <img key={images[i]} {...pic(images[i], '(min-width: 900px) 46vw, 100vw', 1080)} alt={i === 0 ? alt : `${alt}, photo ${i + 1}`} width="800" height="800" fetchPriority={i === 0 ? 'high' : undefined} />
         {images.length > 1 && (
           <>
             <button className="gallery__nav prev" onClick={() => go(i - 1)} aria-label="Previous photo"><Icon name="arrowLeft" /></button>
@@ -31,7 +32,7 @@ export default function Gallery({ images, alt }) {
       {images.length > 1 && (
         <div className="gallery__thumbs">
           {images.map((src, n) => (
-            <button key={src} aria-current={n === i ? 'true' : undefined} aria-label={`Show photo ${n + 1}`} onClick={() => setI(n)}><img src={src} alt="" loading="lazy" /></button>
+            <button key={src} aria-current={n === i ? 'true' : undefined} aria-label={`Show photo ${n + 1}`} onClick={() => setI(n)}><img {...pic(src, '72px', 160)} alt="" loading="lazy" decoding="async" /></button>
           ))}
         </div>
       )}

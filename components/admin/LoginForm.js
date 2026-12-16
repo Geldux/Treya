@@ -13,6 +13,7 @@ export default function LoginForm() {
         <h1>Sign in</h1>
         {!needCode ? (
           <form action={action} className="a-fields">
+            <input type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="a-hp" defaultValue="" />
             <label className="a-field"><span>Email</span><input name="email" type="email" autoComplete="username" required autoCapitalize="none" /></label>
             <label className="a-field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
             {state?.error && <p className="a-error" role="alert">{state.error}</p>}
