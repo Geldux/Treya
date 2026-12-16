@@ -76,7 +76,7 @@ Mobile: a lime "Take the hair test" bar slides up from the bottom once you scrol
 
 All site images are in `public/images/` as WebP, made from Su's image pack and logo. Names say what they show (`hero-wellness`, `cause-scalp`, `stage-3`, `product-shampoo`, `story-1-before` and so on). To swap one, keep the same file name. Logos: `treya-logo-mark` (header), `treya-logo-light` (footer, on forest), `treya-logo` (full lockup). Each product has a `-detail` close-up used in its gallery. There is no app yet, so no app images or store badges are used.
 
-The before and after pictures and stage pictures are illustrative images, and the site labels them that way.
+Before-and-after pictures feature models. Hair changes vary by person.
 
 ## Placeholders to replace before launch
 
