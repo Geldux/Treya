@@ -8,10 +8,12 @@ import AnnouncementBar from '@/components/AnnouncementBar';
 import PreviewBanner from '@/components/PreviewBanner';
 import { getSite } from '@/lib/server/content';
 import { SITE_URL, INDEXABLE } from '@/lib/site-url';
+import { cardProduct } from '@/lib/pricing';
 
-// Pages are built once and kept ready; a save in the admin panel refreshes them at once,
-// and every page also refreshes itself at least every 5 minutes (for scheduled offers).
-export const revalidate = 300;
+// Pages are built once and kept ready; a save in the admin panel refreshes them at once.
+// They also refresh themselves every hour as a safety net. Scheduled offers and promo
+// lines don't need this: the browser checks their start and end times.
+export const revalidate = 3600;
 
 export async function generateMetadata() {
   const { settings } = await getSite();
@@ -39,7 +41,7 @@ export default async function SiteLayout({ children }) {
   const shared = {
     settings: site.settings,
     navigation: site.navigation,
-    products: site.products,
+    products: site.products.map(cardProduct),
     offers: site.offers,
     hasCoupons: site.hasCoupons,
   };

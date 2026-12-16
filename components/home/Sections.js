@@ -1,6 +1,7 @@
 import Carousel from '@/components/Carousel';
 import Reveal from '@/components/Reveal';
 import ProductCard from '@/components/ProductCard';
+import { cardProduct } from '@/lib/pricing';
 import ResultsTimeline from '@/components/ResultsTimeline';
 import SmartLink from '@/components/SmartLink';
 import Icon from '@/components/Icons';
@@ -335,7 +336,7 @@ function Products({ s, site }) {
     <section className="section" style={{ paddingTop: 0 }}>
       <div className="container">
         <Carousel kind="products" label={s.title} head={<Head s={s} />}>
-          {site.products.map((p) => <ProductCard p={p} key={p.slug} />)}
+          {site.products.map((p) => <ProductCard p={cardProduct(p)} key={p.slug} />)}
         </Carousel>
         {s.button?.label && <div className="cta-row"><Btn b={s.button} className="btn btn-outline" /></div>}
       </div>

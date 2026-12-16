@@ -7,6 +7,7 @@ export default async function More() {
   const links = [
     ['/admin/website/announcement', 'Promo line at the top', 'Turn the top message on or off'],
     ['/admin/media', 'Photos', 'Upload and manage photos'],
+    ['/admin/usage', 'Usage and limits', 'How full the free storage is, and what the site can handle'],
     ...(admin.role === 'owner' ? [['/admin/team', 'Team', 'Who can sign in to this panel'], ['/admin/activity', 'Activity', 'Every change, with who made it']] : []),
     ['/admin/account', 'My account', 'Password and 2-step sign in'],
   ];

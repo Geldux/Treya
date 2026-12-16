@@ -218,3 +218,10 @@
 
 /* Hidden from people; only form-filling bots fill it in. */
 .a-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+/* Usage page */
+.a-meter { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.a-meter span { display: block; height: 100%; border-radius: inherit; background: #2f6b4f; }
+.a-meter--warn span { background: #c9922e; }
+.a-meter--bad span { background: #b4442f; }
+.a-page > .a-card + .a-card { margin-top: 12px; }

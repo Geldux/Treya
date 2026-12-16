@@ -13,7 +13,7 @@ import { img } from '@/lib/media';
 import { pic } from '@/lib/image';
 import { abs } from '@/lib/site-url';
 import { jsonLd } from '@/lib/json-ld';
-import { priceFor } from '@/lib/pricing';
+import { priceFor, cardProduct } from '@/lib/pricing';
 
 export async function generateStaticParams() {
   const { products } = await getPublishedSite();
@@ -102,7 +102,7 @@ export default async function ProductPage({ params }) {
         {site.products.length > 1 && (
           <section className="section" style={{ paddingTop: 0 }}>
             <Carousel kind="products" label="More products" head={<h2 className="h2">{pp.relatedTitle}</h2>}>
-              {site.products.filter((x) => x.slug !== p.slug).map((x) => <ProductCard p={x} key={x.slug} />)}
+              {site.products.filter((x) => x.slug !== p.slug).slice(0, 12).map((x) => <ProductCard p={cardProduct(x)} key={x.slug} />)}
             </Carousel>
           </section>
         )}

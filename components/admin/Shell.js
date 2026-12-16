@@ -13,6 +13,7 @@ const NAV = [
 const MORE = [
   ['/admin/website/announcement', 'Promo line'],
   ['/admin/media', 'Photos'],
+  ['/admin/usage', 'Usage and limits'],
   ['/admin/team', 'Team', 'owner'],
   ['/admin/activity', 'Activity', 'owner'],
   ['/admin/account', 'My account'],

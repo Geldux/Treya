@@ -9,8 +9,10 @@ export default function ImagePicker({ onPick, onClose }) {
   const [media, setMedia] = useState(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [more, setMore] = useState(false);
   const fileRef = useRef(null);
-  useEffect(() => { listMedia().then(setMedia).catch(() => setMedia([])); }, []);
+  useEffect(() => { listMedia().then((r) => { setMedia(r); setMore(r.length >= 200); }).catch(() => setMedia([])); }, []);
+  const showMore = async () => { const r = await listMedia(media.length); setMedia((m) => [...m, ...r]); setMore(r.length >= 200); };
   useEffect(() => { const k = (e) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
 
   const upload = async (files) => {
@@ -50,6 +52,7 @@ export default function ImagePicker({ onPick, onClose }) {
               <img src={img(v)} alt={name} loading="lazy" />
             </button>
           ))}
+          {tab === 'mine' && more && <button type="button" className="a-btn" onClick={showMore}>Show more</button>}
         </div>
       </div>
     </div>
