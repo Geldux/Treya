@@ -44,7 +44,8 @@ function CouponBox() {
 
 export default function CartView() {
   const { clear, coupon } = useStore();
-  const { settings, hasCoupons } = useSite();
+  const { settings, payments, paymentsReady, hasCoupons } = useSite();
+  const online = paymentsReady && payments?.onlinePayments !== false;
   const { lines, subtotal, discount, total } = useCartLines();
   if (!lines.length) return <div style={{ textAlign: 'center', padding: '40px 0', display: 'grid', gap: 14, justifyItems: 'center' }}><p>Your cart is empty.</p><Link href="/collections/all-products/" className="btn btn-dark">Shop products</Link></div>;
   return (
@@ -54,11 +55,11 @@ export default function CartView() {
       <div className="cart-row" style={{ fontSize: 16 }}><span>Subtotal</span><span>{inr(subtotal)}</span></div>
       {discount > 0 && <div className="cart-row" style={{ fontSize: 16 }}><span>Code discount</span><span>− {inr(discount)}</span></div>}
       <div className="cart-row strong" style={{ fontSize: 18 }}><span>Total</span><span>{inr(total)}</span></div>
+      {online && <Link href="/checkout/" className="btn btn-primary btn-block">{settings.checkoutLabel || 'Checkout'}</Link>}
       {(() => {
-        const wa = whatsappOrderHref(settings, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
-        return wa
-          ? <a className="btn btn-primary btn-block" href={wa} target="_blank" rel="noopener noreferrer">{settings.whatsappOrderLabel || 'Order on WhatsApp'}</a>
-          : <button className="btn btn-primary btn-block" disabled aria-disabled="true" style={{ opacity: 0.6, cursor: 'not-allowed' }}>{settings.checkoutLabel}</button>;
+        const wa = whatsappOrderHref(settings, payments, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
+        if (wa) return <a className={`btn btn-block ${online ? 'btn-outline' : 'btn-primary'}`} href={wa} target="_blank" rel="noopener noreferrer">{payments.whatsappOrderLabel || 'Order on WhatsApp'}</a>;
+        return online ? null : <button className="btn btn-primary btn-block" disabled aria-disabled="true" style={{ opacity: 0.6, cursor: 'not-allowed' }}>{settings.checkoutLabel || 'Checkout'}</button>;
       })()}
       {settings.paymentNote && <p className="note">{settings.paymentNote}</p>}
       <button className="btn btn-outline" onClick={clear}>Clear cart</button>

@@ -558,3 +558,22 @@ a, button, [role="button"], input, select, textarea, label { -webkit-tap-highlig
   .hero .hero__content.reveal { animation: none; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
+
+/* Checkout */
+.co { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 900px) { .co { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } .co-summary { position: sticky; top: 96px; } }
+.co-card { display: grid; gap: 12px; padding: 18px; background: #fff; border: 1px solid var(--line); border-radius: 18px; }
+.co-card h2 { font-size: 20px; margin: 0; }
+.co-row { display: grid; gap: 12px; }
+@media (min-width: 640px) { .co-row { grid-template-columns: 1fr 1fr; } .co-row--3 { grid-template-columns: 1fr 1fr 0.8fr; } }
+.co-field { display: grid; gap: 6px; min-width: 0; }
+.co-field span { font-size: 13.5px; font-weight: 700; color: var(--ink); }
+.co-field input, .co-field select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; font: inherit; font-size: 16px; background: #fff; color: var(--ink); }
+.co-field input:focus, .co-field select:focus { outline: 2px solid var(--leaf); outline-offset: 1px; border-color: var(--leaf); }
+.co-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.co-error { margin: 0; padding: 10px 12px; border-radius: 12px; background: #fbeae6; color: #8a2b17; font-size: 14px; }
+.co-secure { margin: 0; font-size: 12.5px; color: var(--muted); }
+.co-empty { display: grid; gap: 14px; justify-items: center; padding: 40px 0; text-align: center; }
+.co-done { display: grid; gap: 16px; max-width: 620px; padding-top: 32px; padding-bottom: 56px; }
+.co-done h1 { font-size: 34px; margin: 0; }
+.co-actions { display: flex; flex-wrap: wrap; gap: 10px; }

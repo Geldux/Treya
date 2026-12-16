@@ -5,12 +5,14 @@ import { logoutAction } from '@/app/admin/actions';
 
 const NAV = [
   ['/admin', 'Home', '⌂'],
+  ['/admin/orders', 'Orders', '▤'],
   ['/admin/products', 'Products', '▦'],
   ['/admin/offers', 'Offers', '％'],
   ['/admin/website', 'Website', '✎'],
   ['/admin/more', 'More', '⋯'],
 ];
 const MORE = [
+  ['/admin/payments', 'Payments'],
   ['/admin/website/announcement', 'Promo line'],
   ['/admin/media', 'Photos'],
   ['/admin/usage', 'Usage and limits'],
@@ -27,7 +29,7 @@ export default function Shell({ admin, children }) {
       <aside className="a-side" aria-label="Admin menu">
         <Link href="/admin" className="a-side__brand"><img src="/images/treya-logo-mark.webp" alt="" /><span>Admin</span></Link>
         <nav>
-          {NAV.slice(0, 4).map(([href, label, ic]) => <Link key={href} href={href} className={active(href) ? 'is-active' : ''}><i aria-hidden="true">{ic}</i>{label}</Link>)}
+          {NAV.slice(0, 5).map(([href, label, ic]) => <Link key={href} href={href} className={active(href) ? 'is-active' : ''}><i aria-hidden="true">{ic}</i>{label}</Link>)}
           <hr />
           {MORE.filter(([, , role]) => !role || admin.role === role).map(([href, label]) => <Link key={href} href={href} className={path.startsWith(href) ? 'is-active' : ''}>{label}</Link>)}
         </nav>

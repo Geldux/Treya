@@ -8,11 +8,12 @@ import { when } from '@/components/admin/format';
 
 export default async function AdminHome() {
   const admin = await requireAdmin();
-  const [prods, offers, docs, recent] = await Promise.all([
+  const [prods, offers, docs, recent, orders] = await Promise.all([
     query("select status, coalesce((data->>'inStock')::boolean, true) as in_stock from products"),
     query('select * from offers'),
     query('select key, draft, published, published_at from site_content'),
     query('select at, actor, action, target from audit_log order by id desc limit 8'),
+    query("select count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship from orders").catch(() => ({ rows: [{ to_ship: 0 }] })),
   ]);
   const p = prods.rows;
   const live = p.filter((r) => r.status === 'live').length;
@@ -39,6 +40,7 @@ export default async function AdminHome() {
       )}
 
       <div className="a-tiles">
+        <Link href="/admin/orders" className="a-tile"><b>{orders.rows[0].to_ship}</b><span>Orders to ship</span></Link>
         <Link href="/admin/products" className="a-tile"><b>{live}</b><span>Products on the site</span>{(hidden > 0 || out > 0) && <small>{[hidden && `${hidden} hidden`, out && `${out} out of stock`].filter(Boolean).join(' · ')}</small>}</Link>
         <Link href="/admin/offers" className="a-tile"><b>{running}</b><span>Offers running now</span>{later > 0 && <small>{later} starting later</small>}</Link>
         <Link href="/admin/website/announcement" className="a-tile"><b>{barOn ? 'On' : 'Off'}</b><span>Promo line at the top</span>{barOn > 0 && <small>{bar.messages.find((m) => m.on && m.text)?.text}</small>}</Link>
