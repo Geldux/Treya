@@ -1,6 +1,5 @@
 import Carousel from '@/components/Carousel';
 import Reveal from '@/components/Reveal';
-import Sample from '@/components/Sample';
 import ProductCard from '@/components/ProductCard';
 import ResultsTimeline from '@/components/ResultsTimeline';
 import SmartLink from '@/components/SmartLink';
@@ -42,6 +41,7 @@ const Head = ({ s, extra, light, eyebrowClass = '' }) => (
 const paras = (t) => String(t || '').split(/\n\s*\n/).filter(Boolean);
 
 function Hero({ s }) {
+  const stats = (s.stats || []).filter((st) => !st.sample);
   return (
     <section className="home-top">
       <div className="container hero-wrap">
@@ -60,12 +60,12 @@ function Hero({ s }) {
           </Reveal>
           {caption(s.footnote) && <span className="hero__footnote">{caption(s.footnote)}</span>}
         </div>
-        {s.stats?.length > 0 && (
+        {stats.length > 0 && (
           <div className="hero-stats">
-            {s.stats.map((st, i) => (
+            {stats.map((st, i) => (
               <div className="stat-tile" key={i}>
                 <b>{st.value}</b>
-                <span>{st.label} <Sample show={st.sample} /></span>
+                <span>{st.label}</span>
                 <span className="badge-ico"><Icon name={st.icon || 'star'} /></span>
               </div>
             ))}
@@ -77,10 +77,11 @@ function Hero({ s }) {
 }
 
 function Stories({ s }) {
+  if (s.sample || !s.items?.length) return null;
   return (
     <section className="section" id="stories">
       <div className="container">
-        <Carousel kind="stories" label={s.title || 'Stories'} head={<Head s={{ ...s, text: '' }} extra={<> <Sample show={s.sample} /></>} />}>
+        <Carousel kind="stories" label={s.title || 'Stories'} head={<Head s={{ ...s, text: '' }} />}>
           {s.items.map((it, i) => (
             <article className="story-card" key={i}>
               <div className="story-card__photo">
@@ -118,6 +119,7 @@ function Causes({ s }) {
 }
 
 function Research({ s }) {
+  const pairs = (s.pairs || []).filter((p) => !/^story-\d+-/.test(String(p.before)));
   return (
     <section className="research">
       <div className="container research__grid">
@@ -126,9 +128,9 @@ function Research({ s }) {
           {s.pills?.length > 0 && <div className="pills">{s.pills.map((p, i) => <span className="pill" key={i}><Icon name={p.icon || 'leaf'} />{p.text}</span>)}</div>}
           {s.link?.label && <SmartLink href={s.link.link} className="link-underline">{s.link.label} <Icon name="arrowRight" size={16} /></SmartLink>}
         </Reveal>
-        {s.pairs?.length > 0 && (
+        {pairs.length > 0 && (
           <Carousel kind="ba" label="Before and after examples" light dots={false}>
-            {s.pairs.map((p, i) => (
+            {pairs.map((p, i) => (
               <article className="ba-card" key={i}>
                 <span className="ba-card__avatar"><img {...pic(p.after, '64px', 160)} alt="" loading="lazy" decoding="async" /></span>
                 <div className="ba-card__pair">
@@ -301,11 +303,11 @@ function PromiseSection({ s }) {
 }
 
 export function ReviewsCarousel({ title, reviews, big = false }) {
-  if (!reviews.items?.length) return null;
+  if (reviews.sample || !reviews.items?.length) return null;
   const stars = (n) => '★★★★★'.slice(0, Math.max(1, Math.min(5, n || 5)));
   const head = big
-    ? <div className="g-head"><span className="g-logo"><Icon name="star" /></span><div><h2 className="h2">{title}</h2><span className="stars">★★★★★</span> <Sample show={reviews.sample} /></div></div>
-    : <h2 className="h2">{title} <Sample show={reviews.sample} /></h2>;
+    ? <div className="g-head"><span className="g-logo"><Icon name="star" /></span><div><h2 className="h2">{title}</h2><span className="stars">★★★★★</span></div></div>
+    : <h2 className="h2">{title}</h2>;
   return (
     <Carousel kind="reviews" label="Reviews" head={head}>
       {reviews.items.map((r, i) => (
