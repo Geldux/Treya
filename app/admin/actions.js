@@ -282,7 +282,8 @@ export async function deleteProduct(id) {
 
 export async function listOffers() {
   await requireAdmin();
-  const { rows } = await query('select * from offers order by created_at desc');
+  const { rows } = await query(`select o.*, (select count(*)::int from orders where coupon_code = o.code and status in ('paid', 'partially_refunded')) as uses
+                                   from offers o order by created_at desc`);
   return rows.map(rowToOffer);
 }
 
@@ -292,14 +293,14 @@ export async function saveOffer(id, value, version) {
   if (o.kind === 'percent' && o.value > 90) errors.push('A percent discount can be at most 90%.');
   if (o.startsAt && o.endsAt && new Date(o.endsAt) <= new Date(o.startsAt)) errors.push('The end must be after the start.');
   if (errors.length) return { ok: false, error: errors[0], errors };
-  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email];
+  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email, o.maxUses || null, Boolean(o.oncePerCustomer)];
   try {
     let row;
     if (!id) {
-      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) returning *', vals));
+      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by, max_uses, once_per_customer) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *', vals));
       await audit(admin, 'Created offer', o.name);
     } else {
-      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, updated_at=now(), version=version+1 where id=$12 and version=$13 returning *', [...vals, id, version]));
+      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, max_uses=$12, once_per_customer=$13, updated_at=now(), version=version+1 where id=$14 and version=$15 returning *', [...vals, id, version]));
       if (!row) return { ok: false, conflict: true, error: 'This offer was changed somewhere else after you opened it. Reload to see the latest.' };
       await audit(admin, 'Edited offer', o.name);
     }
@@ -530,3 +531,58 @@ export async function listActivity() {
   return rows;
 }
 
+
+// ---------------------------------------------------------------- orders
+
+const ORDER_STATUSES = ['pending', 'paid', 'failed', 'abandoned', 'refunded', 'partially_refunded'];
+const FULFILMENT = ['new', 'packed', 'shipped', 'delivered', 'cancelled'];
+
+export async function listOrders(filter = 'paid', search = '', offset = 0) {
+  await requireAdmin();
+  const where = [];
+  const args = [];
+  if (filter === 'to-ship') where.push("status = 'paid' and fulfilment in ('new', 'packed')");
+  else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
+  const s = String(search || '').trim().slice(0, 60);
+  if (s) {
+    args.push(`%${s.replace(/[%_\\]/g, '\\$&')}%`);
+    where.push(`(number ilike $${args.length} or customer->>'name' ilike $${args.length} or customer->>'phone' ilike $${args.length} or customer->>'email' ilike $${args.length})`);
+  }
+  args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
+  const { rows } = await query(
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at
+       from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
+  return rows;
+}
+
+export async function getOrder(id) {
+  await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) return null;
+  const { rows } = await query('select * from orders where id = $1', [id]);
+  if (!rows[0]) return null;
+  const { view_token, ip, ...o } = rows[0];
+  return o;
+}
+
+export async function updateOrder(id, changes) {
+  const admin = await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) return fail('Order not found.');
+  const fulfilment = FULFILMENT.includes(changes?.fulfilment) ? changes.fulfilment : null;
+  const note = String(changes?.note ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, 1000);
+  const { rows } = await query(
+    'update orders set fulfilment = coalesce($2, fulfilment), note = $3, updated_at = now() where id = $1 returning number, fulfilment',
+    [id, fulfilment, note]);
+  if (!rows[0]) return fail('Order not found.');
+  await audit(admin, 'Updated order', `${rows[0].number} · ${rows[0].fulfilment}`);
+  return { ok: true };
+}
+
+export async function orderStats() {
+  await requireAdmin();
+  const { rows } = await query(`select
+      count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship,
+      count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
+      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())), 0)::int as month_sales
+    from orders`);
+  return rows[0];
+}

@@ -29,7 +29,8 @@ export function CartLines() {
 
 export default function CartDrawer() {
   const { count, cartOpen, setCartOpen, coupon } = useStore();
-  const { settings } = useSite();
+  const { settings, payments, paymentsReady } = useSite();
+  const online = paymentsReady && payments?.onlinePayments !== false;
   const { lines, subtotal, discount, total } = useCartLines();
   const close = () => setCartOpen(false);
   return (
@@ -52,11 +53,12 @@ export default function CartDrawer() {
           <div className="cart-drawer__foot">
             {discount > 0 && <div className="cart-row"><span>Code discount</span><span>− {inr(discount)}</span></div>}
             <div className="cart-row strong"><span>{discount > 0 ? 'Total' : 'Subtotal'}</span><span>{inr(discount > 0 ? total : subtotal)}</span></div>
+            {online && <Link href="/checkout/" className="btn btn-primary btn-block" onClick={close}>{settings.checkoutLabel || 'Checkout'}</Link>}
             {(() => {
-              const wa = whatsappOrderHref(settings, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
-              return wa ? <a className="btn btn-primary btn-block" href={wa} target="_blank" rel="noopener noreferrer">{settings.whatsappOrderLabel || 'Order on WhatsApp'}</a> : null;
+              const wa = whatsappOrderHref(settings, payments, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
+              return wa ? <a className={`btn btn-block ${online ? 'btn-outline' : 'btn-primary'}`} href={wa} target="_blank" rel="noopener noreferrer">{payments.whatsappOrderLabel || 'Order on WhatsApp'}</a> : null;
             })()}
-            <Link href="/cart/" className={`btn btn-block ${settings.whatsappOrders && settings.whatsapp ? 'btn-outline' : 'btn-primary'}`} onClick={close}>View cart</Link>
+            <Link href="/cart/" className={`btn btn-block ${online || (payments?.whatsappOrders && settings.whatsapp) ? 'btn-outline' : 'btn-primary'}`} onClick={close}>View cart</Link>
             {settings.paymentNote && <p className="note">{settings.paymentNote}</p>}
           </div>
         )}

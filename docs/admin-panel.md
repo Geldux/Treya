@@ -12,8 +12,9 @@ The panel lives at `/admin`. It works on a phone (bottom menu) and on a computer
 | Homepage blocks (edit, hide, reorder, add new text or banner blocks), brand and contact, header, menu, footer, product page parts, reviews, FAQ, info and policy pages, blog, hair test | Website | When you press Publish (Preview first) |
 | Photos | Photos, or the photo picker on any photo field | Upload is immediate |
 | Who can sign in | Team (owner only) | Immediate |
-| Orders on WhatsApp (cart sends the order to the shop's WhatsApp) | Website › Brand and contact | When you press Publish |
 | How full the free storage is | More › Usage and limits | Read only |
+| Orders, shipping progress, notes, download | Orders | Immediate |
+| Online payments, delivery charges, WhatsApp orders, thank you message | Website › Payments and delivery | As soon as you save |
 
 Website edits are drafts until published. Every publish keeps a version (last 40) that can be loaded back from History. Unsaved edits are kept on the device and offered back after a lost connection.
 
@@ -38,6 +39,15 @@ Website edits are drafts until published. Every publish keeps a version (last 40
 - Payments are still switched off on the site.
 - Sign in, first-owner setup and the cart's coupon box are protected against bots: an invisible Vercel BotID check (free basic mode, only active on Vercel), a hidden trap field that only bots fill in, and rate limits (sign in: 5 wrong passwords per email or 20 per network in 15 minutes; setup: 10 tries per network per hour; coupon codes: 10 tries per network in 15 minutes).
 - Security headers on every page: a Content Security Policy (only this site's own scripts, styles and fonts; photos from the site and the Blob store; no framing by other sites), HSTS, no MIME sniffing, a strict referrer policy and an opener policy.
+
+## Payments (Razorpay)
+
+- Checkout page `/checkout/`: the customer gives delivery details, the server prices the cart from the database (live products, automatic offers, discount code with its limits, delivery charge, smallest order), saves the order and creates a Razorpay order for exactly that amount. Prices sent by the browser are ignored.
+- After payment, the server checks Razorpay's signature (HMAC-SHA256 of `order_id|payment_id` with the key secret), reads the payment from Razorpay, checks order and amount, captures it if only authorized, and marks the order paid once.
+- Webhook `/api/razorpay/webhook` (events `payment.captured`, `order.paid`, `payment.authorized`, `payment.failed`, `refund.processed`) checks `X-Razorpay-Signature` against `RAZORPAY_WEBHOOK_SECRET` over the raw body, ignores repeated event IDs, and never marks paid when the amount differs.
+- Environment variables: `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET` (Production and Preview). Checkout appears only when the keys are set and Payments and delivery › online payments is on. Keys never go to the browser except the public key ID.
+- Admin: Orders (to ship, paid, all; search; progress and notes; download as CSV with formula-safe cells), Payments (status of keys and webhook), Payments and delivery settings, discount codes with total and once-per-customer limits.
+- Unpaid checkouts turn to "Not paid" after two days. Checkout is limited to 10 tries per network in 15 minutes, with the bot check and trap field.
 
 ## Status
 

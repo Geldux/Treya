@@ -23,7 +23,7 @@ export default function OfferList({ initial, products }) {
           return (
             <li key={o.id} className="a-prow">
               <Link href={`/admin/offers/${o.id}`} className="a-prow__main a-prow__main--text">
-                <span><b>{o.name}</b><small>{offerSummary(o, products)}</small><span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{state}</em>{o.code && <em className="a-pill">Code {o.code}</em>}</span></span>
+                <span><b>{o.name}</b><small>{offerSummary(o, products)}</small><span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{state}</em>{o.code && <em className="a-pill">Code {o.code}</em>}{o.code && <em className="a-pill">Used {o.uses || 0}{o.maxUses ? ` of ${o.maxUses}` : ''}</em>}</span></span>
               </Link>
               <div className="a-prow__tools">
                 <label className="a-toggle a-toggle--small"><input type="checkbox" checked={o.active} onChange={(e) => run(() => toggleOffer(o.id, e.target.checked))} /><span className="a-toggle__ui" aria-hidden="true" /><span>{o.active ? 'On' : 'Off'}</span></label>

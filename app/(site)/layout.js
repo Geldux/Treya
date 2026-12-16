@@ -9,6 +9,7 @@ import PreviewBanner from '@/components/PreviewBanner';
 import { getSite } from '@/lib/server/content';
 import { SITE_URL, INDEXABLE } from '@/lib/site-url';
 import { cardProduct } from '@/lib/pricing';
+import { paymentsConfigured } from '@/lib/server/payments';
 
 // Pages are built once and kept ready; a save in the admin panel refreshes them at once.
 // They also refresh themselves every hour as a safety net. Scheduled offers and promo
@@ -42,6 +43,8 @@ export default async function SiteLayout({ children }) {
     settings: site.settings,
     navigation: site.navigation,
     products: site.products.map(cardProduct),
+    payments: site.payments,
+    paymentsReady: paymentsConfigured(),
     offers: site.offers,
     hasCoupons: site.hasCoupons,
   };

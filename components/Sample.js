@@ -1,7 +1,2 @@
-'use client';
-import { useSite } from './Providers';
-export default function Sample({ show = true }) {
-  const { settings } = useSite();
-  if (!settings.showSampleBadges || !show) return null;
-  return <span className="sample" title="Placeholder, replace before launch">Sample</span>;
-}
+// Sample badges are no longer shown on the site.
+export default function Sample() { return null; }
