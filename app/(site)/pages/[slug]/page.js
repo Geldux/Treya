@@ -8,7 +8,7 @@ export async function generateStaticParams() { return (await getPublishedSite())
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const p = (await getSite()).pages.list.find((x) => x.slug === slug);
-  return p ? { title: p.title, description: String(p.intro || '').slice(0, 160) || undefined, alternates: { canonical: `/pages/${p.slug}/` } } : {};
+  return p && (!p.isDraft || (await getSite()).preview) ? { title: p.title, description: String(p.intro || '').slice(0, 160) || undefined, alternates: { canonical: `/pages/${p.slug}/` } } : {};
 }
 const paras = (t) => String(t || '').split(/\n\s*\n/).filter(Boolean);
 
@@ -16,13 +16,12 @@ export default async function InfoPage({ params }) {
   const { slug } = await params;
   const site = await getSite();
   const p = site.pages.list.find((x) => x.slug === slug);
-  if (!p) notFound();
+  if (!p || (p.isDraft && !site.preview)) notFound();
   return (
     <>
       <Breadcrumbs trail={[['Home', '/'], [p.title]]} />
       <div className="container prose">
         <h1>{p.title}</h1>
-        {p.isDraft && <div className="callout">This page is a placeholder. Please add wording that suits {site.settings.brandName} before the site goes live.</div>}
         {paras(p.intro).map((t, i) => <p key={i}>{t}</p>)}
         {p.showLogo && <img className="logo-block" {...pic('treya-logo', '320px', 640)} alt={`${site.settings.brandName} logo`} width="1002" height="692" />}
         {p.sections.map((s, i) => (
