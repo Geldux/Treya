@@ -12,6 +12,7 @@ import { newSecret, verifyCode, otpauthUrl } from '@/lib/server/totp';
 import { withDefaults, rowToProduct, rowToOffer } from '@/lib/server/content';
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
+import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
 
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
@@ -37,6 +38,9 @@ export async function loginAction(_prev, form) {
   const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 120);
   const password = String(form.get('password') || '').slice(0, 200);
   if (!email || !password) return fail('Enter your email and password.');
+  // Bots get the same answer as a wrong password, so they learn nothing.
+  if (trippedHoneypot(form)) { await burnTime(password); return fail('That email and password don’t match.'); }
+  if (await looksLikeBot()) return fail('We couldn’t confirm this sign in. Please refresh the page and try again.');
   try {
     if (await tooManyAttempts(email)) return fail('Too many tries. Please wait 15 minutes and try again.');
     const { rows } = await query('select id, password_hash, totp_enabled, disabled from admins where email = $1', [email]);
@@ -60,6 +64,7 @@ export async function loginAction(_prev, form) {
 
 export async function loginCodeAction(_prev, form) {
   try {
+    if (await looksLikeBot()) return fail('We couldn’t confirm this sign in. Please refresh the page and try again.');
     const s = await getPendingSession();
     if (!s || !s.pending) return fail('Your sign in timed out. Please start again.');
     const key = `code:${s.admin.email}`;
@@ -93,7 +98,10 @@ export async function setupOwnerAction(_prev, form) {
   const name = String(form.get('name') || '').trim().slice(0, 60);
   const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 120);
   const password = String(form.get('password') || '');
+  if (trippedHoneypot(form)) return fail('That setup code is not right.');
+  if (await looksLikeBot()) return fail('We couldn’t confirm this request. Please refresh the page and try again.');
   try {
+    if (await rateLimited(`setup-ip:${await clientIp()}`, 10, 60)) return fail('Too many tries. Please wait an hour.');
     if (await tooManyAttempts('setup')) return fail('Too many tries. Please wait 15 minutes.');
     if (!safeEqual(code, expected)) { await recordFailure('setup'); return fail('That setup code is not right.'); }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Enter a valid email.');

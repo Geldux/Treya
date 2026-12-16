@@ -4,14 +4,14 @@ import Icon from './Icons';
 import { useStore, useSite } from './Providers';
 import { useCartLines } from './useCartLines';
 import { inr } from './format';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
 
 export function CartLines() {
   const { setQty } = useStore();
   const { lines } = useCartLines();
   return lines.map(({ slug, qty, product: p, price }) => (
     <div className="cart-item" key={slug}>
-      <img src={img(p.images?.[0])} alt="" />
+      <img {...pic(p.images?.[0], '72px', 160)} alt="" width="72" height="72" decoding="async" />
       <div>
         <h4>{p.short || p.name}</h4>
         <span className="note">{p.size}</span>

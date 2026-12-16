@@ -32,6 +32,8 @@ Website edits are drafts until published. Every publish keeps a version (last 40
 - Coupon codes never reach the browser; the cart asks the server to check a typed code.
 - Every change is written to the activity log with who made it.
 - Payments are still switched off on the site.
+- Sign in, first-owner setup and the cart's coupon box are protected against bots: an invisible Vercel BotID check (free basic mode, only active on Vercel), a hidden trap field that only bots fill in, and rate limits (sign in: 5 wrong passwords per email or 20 per network in 15 minutes; setup: 10 tries per network per hour; coupon codes: 10 tries per network in 15 minutes).
+- Security headers on every page: a Content Security Policy (only this site's own scripts, styles and fonts; photos from the site and the Blob store; no framing by other sites), HSTS, no MIME sniffing, a strict referrer policy and an opener policy.
 
 ## Going live checklist
 

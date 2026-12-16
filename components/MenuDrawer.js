@@ -5,7 +5,7 @@ import Icon from './Icons';
 import SmartLink from './SmartLink';
 import { useStore, useSite } from './Providers';
 import { contact } from '@/lib/contact';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
 import { safeHref, isExternal } from '@/lib/links';
 
 function Row({ href, icon, label, sub, onNav }) {
@@ -60,7 +60,7 @@ export default function MenuDrawer() {
       <div className={`overlay${menuOpen ? ' is-open' : ''}`} onClick={close} aria-hidden="true" />
       <nav className={`menu-drawer${menuOpen ? ' is-open' : ''}`} aria-label="Main menu" role="dialog" aria-modal="true" aria-hidden={!menuOpen} inert={!menuOpen ? true : undefined}>
         <div className="menu-drawer__top">
-          <Link href="/" className="logo" onClick={close} aria-label={`${settings.brandName} home`}><img src={img(settings.logo)} alt={settings.brandName} width="640" height="345" /></Link>
+          <Link href="/" className="logo" onClick={close} aria-label={`${settings.brandName} home`}><img {...pic(settings.logo, '104px', 256)} alt={settings.brandName} width="640" height="345" /></Link>
           <button ref={closeRef} className="icon-btn" aria-label="Close menu" onClick={close}><Icon name="close" /></button>
         </div>
         <div className="menu-grid">

@@ -5,8 +5,10 @@ import ProductCard from '@/components/ProductCard';
 import ResultsTimeline from '@/components/ResultsTimeline';
 import SmartLink from '@/components/SmartLink';
 import Icon from '@/components/Icons';
-import { img } from '@/lib/media';
+import { pic } from '@/lib/image';
+
 import { contact } from '@/lib/contact';
+const srcOnly = ({ srcSet, src, sizes }) => ({ srcSet: srcSet || src, sizes });
 
 // Each homepage section the admin can edit, hide or move. Every text comes from the
 // saved homepage content; nothing here is fixed copy.
@@ -41,8 +43,8 @@ function Hero({ s }) {
         <div className="hero">
           <div className="hero__media">
             <picture>
-              <source media="(min-width: 900px)" srcSet={img(s.image)} />
-              <img src={img(s.imageMobile || s.image)} alt="" fetchPriority="high" />
+              <source media="(min-width: 900px)" {...srcOnly(pic(s.image, '(min-width: 1240px) 1200px, 96vw'))} />
+              <img {...pic(s.imageMobile || s.image, '92vw', 1080)} alt="" fetchPriority="high" decoding="async" width="900" height="817" />
             </picture>
           </div>
           <Reveal className="hero__content">
@@ -77,10 +79,10 @@ function Stories({ s }) {
           {s.items.map((it, i) => (
             <article className="story-card" key={i}>
               <div className="story-card__photo">
-                <img src={img(it.after)} alt="" loading="lazy" />
+                <img {...pic(it.after, '(min-width: 900px) 30vw, 70vw', 828)} alt="" loading="lazy" decoding="async" />
                 <div className="story-card__thumbs">
-                  <div className="story-thumb"><img src={img(it.before)} alt="Before" loading="lazy" /><span>MONTH 1</span></div>
-                  <div className="story-thumb"><img src={img(it.after)} alt="After" loading="lazy" /><span>MONTH 6</span></div>
+                  <div className="story-thumb"><img {...pic(it.before, '160px', 384)} alt="Before" loading="lazy" decoding="async" /><span>MONTH 1</span></div>
+                  <div className="story-thumb"><img {...pic(it.after, '160px', 384)} alt="After" loading="lazy" decoding="async" /><span>MONTH 6</span></div>
                 </div>
               </div>
               <div className="story-card__quote">{it.quote}<span className="story-card__name">{it.name}</span></div>
@@ -100,7 +102,7 @@ function Causes({ s }) {
         <Carousel kind="causes" label={s.title} head={<Head s={s} />}>
           {s.items.map((c, i) => (
             <article className="cause-card" key={i}>
-              <img src={img(c.image)} alt="" loading="lazy" />
+              <img {...pic(c.image, '(min-width: 1080px) 33vw, (min-width: 700px) 50vw, 85vw', 828)} alt="" loading="lazy" decoding="async" />
               <div className="cause-card__body"><h3>{c.title}</h3><p>{c.text}</p></div>
             </article>
           ))}
@@ -123,10 +125,10 @@ function Research({ s }) {
           <Carousel kind="ba" label="Before and after examples" light dots={false}>
             {s.pairs.map((p, i) => (
               <article className="ba-card" key={i}>
-                <span className="ba-card__avatar"><img src={img(p.after)} alt="" loading="lazy" /></span>
+                <span className="ba-card__avatar"><img {...pic(p.after, '64px', 160)} alt="" loading="lazy" decoding="async" /></span>
                 <div className="ba-card__pair">
-                  <figure><figcaption>BEFORE</figcaption><img src={img(p.before)} alt="Before photo" loading="lazy" /></figure>
-                  <figure><figcaption>AFTER</figcaption><img src={img(p.after)} alt="After photo" loading="lazy" /></figure>
+                  <figure><figcaption>BEFORE</figcaption><img {...pic(p.before, '(min-width: 900px) 15vw, 40vw', 640)} alt="Before photo" loading="lazy" decoding="async" /></figure>
+                  <figure><figcaption>AFTER</figcaption><img {...pic(p.after, '(min-width: 900px) 15vw, 40vw', 640)} alt="After photo" loading="lazy" decoding="async" /></figure>
                 </div>
                 {s.note && <p className="illus-note">{s.note}</p>}
               </article>
@@ -150,7 +152,7 @@ function Ask({ s, site }) {
             {s.text && <p>{s.text}</p>}
             {c.emailHref && <a href={c.emailHref} className="btn btn-dark"><Icon name="mail" size={20} /> Email {c.email}</a>}
           </div>
-          {s.image && <img src={img(s.image)} alt="" loading="lazy" />}
+          {s.image && <img {...pic(s.image, '(min-width: 900px) 50vw, 92vw', 1080)} alt="" loading="lazy" decoding="async" />}
         </Reveal>
       </div>
     </section>
@@ -165,7 +167,7 @@ function Approach({ s }) {
           {s.items.map((h, i) => (
             <article className="holistic-card" key={i}>
               <div className="holistic-card__text"><h3>{h.title}</h3><p>{h.text}</p></div>
-              <img src={img(h.image)} alt="" loading="lazy" />
+              <img {...pic(h.image, '(min-width: 1080px) 33vw, (min-width: 700px) 50vw, 85vw', 828)} alt="" loading="lazy" decoding="async" />
             </article>
           ))}
         </Carousel>
@@ -179,7 +181,7 @@ function StageRow({ list }) {
     <div className="stage-row">
       {list.map((st, i) => (
         <div className="stage" key={i}>
-          <div className="stage__img"><img src={img(st.image)} alt="" loading="lazy" /><span className="stage__check"><Icon name="check" /></span></div>
+          <div className="stage__img"><img {...pic(st.image, '(min-width: 900px) 160px, 30vw', 384)} alt="" loading="lazy" decoding="async" /><span className="stage__check"><Icon name="check" /></span></div>
           <span>{st.label}</span>
         </div>
       ))}
@@ -221,7 +223,7 @@ function Steps({ s }) {
               {st.step && <span className="step-chip">{st.step}</span>}
               <h3>{st.title}</h3>
               <p>{st.text}</p>
-              {st.image && <img src={img(st.image)} alt="" loading="lazy" />}
+              {st.image && <img {...pic(st.image, '(min-width: 1080px) 33vw, (min-width: 700px) 50vw, 85vw', 828)} alt="" loading="lazy" decoding="async" />}
             </article>
           ))}
         </Carousel>
@@ -256,7 +258,7 @@ function Ingredients({ s }) {
         <Carousel kind="ing" label={s.title} head={<Head s={s} eyebrowClass="gold" />}>
           {s.items.map((g, i) => (
             <article className="ing-card" key={i}>
-              <img src={img(g.image)} alt="" loading="lazy" />
+              <img {...pic(g.image, '(min-width: 900px) 240px, 50vw', 480)} alt="" loading="lazy" decoding="async" />
               <h3>{g.name}</h3>
               <p>{g.text}</p>
             </article>
@@ -345,7 +347,7 @@ function TextImage({ s }) {
             {paras(s.text).map((t, i) => <p key={i}>{t}</p>)}
             <Btn b={s.button} className="btn btn-primary" />
           </div>
-          {s.image && <img src={img(s.image)} alt="" loading="lazy" />}
+          {s.image && <img {...pic(s.image, '(min-width: 900px) 50vw, 92vw', 1080)} alt="" loading="lazy" decoding="async" />}
         </Reveal>
       </div>
     </section>

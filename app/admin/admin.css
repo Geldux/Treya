@@ -215,3 +215,6 @@
 .a-auth { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
 .a-auth .a-card { width: 100%; max-width: 420px; padding: 24px; display: grid; gap: 14px; }
 .a-auth__logo { height: 54px; width: auto; justify-self: start; }
+
+/* Hidden from people; only form-filling bots fill it in. */
+.a-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
