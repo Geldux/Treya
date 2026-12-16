@@ -8,6 +8,11 @@ import Icon from '@/components/Icons';
 import { pic } from '@/lib/image';
 
 import { contact } from '@/lib/contact';
+// Hide legacy placeholder captions in saved homepage content as well as defaults.
+const caption = (value) => typeof value === 'string' && (
+  /illustrat(?:ive|ion|ed)/i.test(value) ||
+  /^(?:model photos?|photo is illustrative|photos feature models\.?|hair changes differ for every person and depend on regular use of the full plan\.?)$/i.test(value.trim())
+) ? '' : value;
 const srcOnly = ({ srcSet, src, sizes }) => ({ srcSet: srcSet || src, sizes });
 
 // Each homepage section the admin can edit, hide or move. Every text comes from the
@@ -53,7 +58,7 @@ function Hero({ s }) {
             {s.text && <p className="hero__sub">{s.text}</p>}
             <Btn b={s.button} className="btn btn-light" />
           </Reveal>
-          {s.footnote && <span className="hero__footnote">{s.footnote}</span>}
+          {caption(s.footnote) && <span className="hero__footnote">{caption(s.footnote)}</span>}
         </div>
         {s.stats?.length > 0 && (
           <div className="hero-stats">
@@ -89,7 +94,7 @@ function Stories({ s }) {
             </article>
           ))}
         </Carousel>
-        {s.note && <p className="illus-note">{s.note}</p>}
+        {caption(s.note) && <p className="illus-note">{caption(s.note)}</p>}
       </div>
     </section>
   );
@@ -130,7 +135,7 @@ function Research({ s }) {
                   <figure><figcaption>BEFORE</figcaption><img {...pic(p.before, '(min-width: 900px) 15vw, 40vw', 640)} alt="Before photo" loading="lazy" decoding="async" /></figure>
                   <figure><figcaption>AFTER</figcaption><img {...pic(p.after, '(min-width: 900px) 15vw, 40vw', 640)} alt="After photo" loading="lazy" decoding="async" /></figure>
                 </div>
-                {s.note && <p className="illus-note">{s.note}</p>}
+                {caption(s.note) && <p className="illus-note">{caption(s.note)}</p>}
               </article>
             ))}
           </Carousel>
@@ -206,7 +211,7 @@ function Timeline({ s }) {
       <div className="container">
         <Reveal className="results-panel">
           <div className="center"><Head s={s} /></div>
-          <div style={{ marginTop: 24 }}><ResultsTimeline men={s.men} women={s.women} note={s.note} /></div>
+          <div style={{ marginTop: 24 }}><ResultsTimeline men={s.men} women={s.women} note={caption(s.note)} /></div>
         </Reveal>
       </div>
     </section>
