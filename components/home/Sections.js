@@ -15,7 +15,7 @@ const srcOnly = ({ srcSet, src, sizes }) => ({ srcSet: srcSet || src, sizes });
 
 function Follicle() {
   return (
-    <svg viewBox="0 0 300 320" role="img" aria-label="Illustration of a hair follicle under the scalp">
+    <svg viewBox="0 0 300 320" role="img" aria-label="Diagram of a hair follicle under the scalp">
       <defs>
         <radialGradient id="fg" cx="50%" cy="60%" r="50%"><stop offset="0" stopColor="#d9f5c8" /><stop offset="1" stopColor="#7cc48a" stopOpacity="0" /></radialGradient>
       </defs>
