@@ -1,15 +1,15 @@
 'use server';
-import { revalidatePath } from 'next/cache';
+import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { put, del } from '@vercel/blob';
 import QRCode from 'qrcode';
 import { query, tx, dbConfigured } from '@/lib/server/db';
 import {
   requireAdmin, hashPassword, verifyPassword, passwordProblem, burnTime, tooManyAttempts, recordFailure, clearFailures,
-  startSession, getPendingSession, endSession, currentSessionHash, audit, safeEqual,
+  startSession, getPendingSession, endSession, currentSessionHash, audit, safeEqual, housekeeping,
 } from '@/lib/server/auth';
 import { newSecret, verifyCode, otpauthUrl } from '@/lib/server/totp';
-import { withDefaults, rowToProduct, rowToOffer } from '@/lib/server/content';
+import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/content';
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
@@ -17,7 +17,8 @@ import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/serv
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
 
-const refreshSite = () => revalidatePath('/', 'layout');
+// Clears the shared copy of the site data, then rebuilds the pages from it.
+const refreshSite = () => { updateTag(SITE_TAG); revalidatePath('/', 'layout'); };
 const fail = (error) => ({ ok: false, error });
 const friendly = (e) => {
   const m = String(e?.message || e);
@@ -58,6 +59,7 @@ export async function loginAction(_prev, form) {
     await startSession(a.id);
     await query('update admins set last_login_at = now() where id = $1', [a.id]);
     await audit({ email }, 'Signed in');
+    await housekeeping();
   } catch (e) { return fail(friendly(e)); }
   redirect('/admin');
 }
@@ -79,6 +81,7 @@ export async function loginCodeAction(_prev, form) {
     await startSession(s.admin.id);
     await query('update admins set last_login_at = now() where id = $1', [s.admin.id]);
     await audit(s.admin, 'Signed in with 2-step code');
+    await housekeeping();
   } catch (e) { return fail(friendly(e)); }
   redirect('/admin');
 }
@@ -260,7 +263,7 @@ export async function moveProduct(id, dir) {
     const i = ids.indexOf(id); const j = i + (dir < 0 ? -1 : 1);
     if (i < 0 || j < 0 || j >= ids.length) return;
     [ids[i], ids[j]] = [ids[j], ids[i]];
-    for (let k = 0; k < ids.length; k++) await c.query('update products set sort = $2 where id = $1', [ids[k], k]);
+    await c.query('update products p set sort = v.k - 1 from unnest($1::uuid[]) with ordinality as v(id, k) where p.id = v.id', [ids]);
   });
   await audit(admin, 'Changed product order');
   refreshSite();
@@ -332,10 +335,30 @@ const sniff = (b) => {
   return null;
 };
 
-export async function listMedia() {
+// Newest first, 200 at a time ("Show more" asks for the next 200).
+const MEDIA_PAGE = 200;
+export async function listMedia(offset = 0) {
   await requireAdmin();
-  const { rows } = await query('select id, url, name, width, height, size, created_at from media order by created_at desc limit 500');
+  const from = Math.max(0, Math.min(1_000_000, Number(offset) || 0));
+  const { rows } = await query('select id, url, name, width, height, size, created_at from media order by created_at desc, id limit $1 offset $2', [MEDIA_PAGE, from]);
   return rows;
+}
+
+// Numbers for the Usage page: how full the free storage is.
+export async function usageStats() {
+  await requireAdmin();
+  const [p, o, m, t, d] = await Promise.all([
+    query("select count(*) filter (where status = 'live')::int as live, count(*) filter (where status = 'hidden')::int as hidden, count(*) filter (where status = 'archived')::int as archived from products"),
+    query('select count(*)::int as n, count(*) filter (where code is not null)::int as codes from offers'),
+    query('select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes from media'),
+    query('select count(*)::int as n from admins where not disabled'),
+    query('select pg_database_size(current_database())::bigint as bytes'),
+  ]);
+  return {
+    products: p.rows[0], offers: o.rows[0], team: t.rows[0].n,
+    photos: { count: m.rows[0].n, bytes: Number(m.rows[0].bytes) },
+    databaseBytes: Number(d.rows[0].bytes),
+  };
 }
 
 export async function uploadMedia(form) {
@@ -449,8 +472,10 @@ export async function changePasswordAction(_prev, form) {
   const admin = await requireAdmin(undefined, { allowTemp: true });
   const current = String(form.get('current') || '');
   const next = String(form.get('next') || '');
+  const key = `pw:${admin.email}`;
+  if (await tooManyAttempts(key)) return fail('Too many tries. Please wait 15 minutes and try again.');
   const { rows } = await query('select password_hash from admins where id = $1', [admin.id]);
-  if (!(await verifyPassword(current, rows[0].password_hash))) return fail('Your current password is not right.');
+  if (!(await verifyPassword(current, rows[0].password_hash))) { await recordFailure(key); return fail('Your current password is not right.'); }
   if (next === current) return fail('Choose a new password that is different from the old one.');
   const problem = passwordProblem(next, admin.email);
   if (problem) return fail(problem);
@@ -470,8 +495,10 @@ export async function startTotp() {
 
 export async function confirmTotp(code) {
   const admin = await requireAdmin();
+  const key = `totp-setup:${admin.email}`;
+  if (await tooManyAttempts(key)) return fail('Too many tries. Please wait 15 minutes and try again.');
   const { rows } = await query('select totp_secret from admins where id = $1', [admin.id]);
-  if (!rows[0]?.totp_secret || !verifyCode(rows[0].totp_secret, code)) return fail('That code is not right. Try the newest code in the app.');
+  if (!rows[0]?.totp_secret || !verifyCode(rows[0].totp_secret, code)) { await recordFailure(key); return fail('That code is not right. Try the newest code in the app.'); }
   await query('update admins set totp_enabled = true where id = $1', [admin.id]);
   await query('delete from sessions where admin_id = $1 and token_hash <> $2', [admin.id, await currentSessionHash()]);
   await audit(admin, 'Turned on 2-step sign in');
@@ -480,8 +507,10 @@ export async function confirmTotp(code) {
 
 export async function disableTotp(password) {
   const admin = await requireAdmin();
+  const key = `pw:${admin.email}`;
+  if (await tooManyAttempts(key)) return fail('Too many tries. Please wait 15 minutes and try again.');
   const { rows } = await query('select password_hash from admins where id = $1', [admin.id]);
-  if (!(await verifyPassword(String(password || ''), rows[0].password_hash))) return fail('Your password is not right.');
+  if (!(await verifyPassword(String(password || ''), rows[0].password_hash))) { await recordFailure(key); return fail('Your password is not right.'); }
   await query('update admins set totp_enabled = false, totp_secret = null where id = $1', [admin.id]);
   await audit(admin, 'Turned off 2-step sign in');
   return { ok: true };

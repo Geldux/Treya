@@ -6,6 +6,7 @@ import { CartLines } from './CartDrawer';
 import { useCartLines } from './useCartLines';
 import { inr } from './format';
 import { checkCoupon } from '@/lib/server/public-actions';
+import { whatsappOrderHref } from '@/lib/order';
 
 function CouponBox() {
   const { coupon, setCoupon } = useStore();
@@ -42,7 +43,7 @@ function CouponBox() {
 }
 
 export default function CartView() {
-  const { clear } = useStore();
+  const { clear, coupon } = useStore();
   const { settings, hasCoupons } = useSite();
   const { lines, subtotal, discount, total } = useCartLines();
   if (!lines.length) return <div style={{ textAlign: 'center', padding: '40px 0', display: 'grid', gap: 14, justifyItems: 'center' }}><p>Your cart is empty.</p><Link href="/collections/all-products/" className="btn btn-dark">Shop products</Link></div>;
@@ -53,7 +54,12 @@ export default function CartView() {
       <div className="cart-row" style={{ fontSize: 16 }}><span>Subtotal</span><span>{inr(subtotal)}</span></div>
       {discount > 0 && <div className="cart-row" style={{ fontSize: 16 }}><span>Code discount</span><span>− {inr(discount)}</span></div>}
       <div className="cart-row strong" style={{ fontSize: 18 }}><span>Total</span><span>{inr(total)}</span></div>
-      <button className="btn btn-primary btn-block" disabled aria-disabled="true" style={{ opacity: 0.6, cursor: 'not-allowed' }}>{settings.checkoutLabel}</button>
+      {(() => {
+        const wa = whatsappOrderHref(settings, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
+        return wa
+          ? <a className="btn btn-primary btn-block" href={wa} target="_blank" rel="noopener noreferrer">{settings.whatsappOrderLabel || 'Order on WhatsApp'}</a>
+          : <button className="btn btn-primary btn-block" disabled aria-disabled="true" style={{ opacity: 0.6, cursor: 'not-allowed' }}>{settings.checkoutLabel}</button>;
+      })()}
       {settings.paymentNote && <p className="note">{settings.paymentNote}</p>}
       <button className="btn btn-outline" onClick={clear}>Clear cart</button>
     </div>

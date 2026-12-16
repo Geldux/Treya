@@ -9,6 +9,9 @@ export default function MediaLibrary({ initial, blobReady }) {
   const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
   const [copied, setCopied] = useState('');
+  const [more, setMore] = useState(initial.length >= 200);
+  const reload = async () => { const r = await listMedia(); setItems(r); setMore(r.length >= 200); };
+  const showMore = async () => { const r = await listMedia(items.length); setItems((x) => [...x, ...r]); setMore(r.length >= 200); };
   const ref = useRef(null);
   const upload = async (files) => {
     setErr('');
@@ -17,7 +20,7 @@ export default function MediaLibrary({ initial, blobReady }) {
       const r = await prepareAndUpload(files[i]);
       if (!r.ok) { setErr(r.error); break; }
     }
-    setBusy(''); setItems(await listMedia());
+    setBusy(''); await reload();
   };
   const remove = async (m) => {
     if (!confirm('Delete this photo?')) return;
@@ -27,7 +30,7 @@ export default function MediaLibrary({ initial, blobReady }) {
       r = await deleteMedia(m.id, true);
     }
     if (!r.ok) setErr(r.error);
-    setItems(await listMedia());
+    await reload();
   };
   return (
     <div className="a-page">
@@ -54,6 +57,7 @@ export default function MediaLibrary({ initial, blobReady }) {
           ))}
         </div>
       )}
+      {more && <p style={{ marginTop: 16 }}><button className="a-btn" onClick={showMore}>Show more photos</button></p>}
     </div>
   );
 }

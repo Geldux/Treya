@@ -5,6 +5,7 @@ import { useStore, useSite } from './Providers';
 import { useCartLines } from './useCartLines';
 import { inr } from './format';
 import { pic } from '@/lib/image';
+import { whatsappOrderHref } from '@/lib/order';
 
 export function CartLines() {
   const { setQty } = useStore();
@@ -27,7 +28,7 @@ export function CartLines() {
 }
 
 export default function CartDrawer() {
-  const { count, cartOpen, setCartOpen } = useStore();
+  const { count, cartOpen, setCartOpen, coupon } = useStore();
   const { settings } = useSite();
   const { lines, subtotal, discount, total } = useCartLines();
   const close = () => setCartOpen(false);
@@ -51,7 +52,11 @@ export default function CartDrawer() {
           <div className="cart-drawer__foot">
             {discount > 0 && <div className="cart-row"><span>Code discount</span><span>− {inr(discount)}</span></div>}
             <div className="cart-row strong"><span>{discount > 0 ? 'Total' : 'Subtotal'}</span><span>{inr(discount > 0 ? total : subtotal)}</span></div>
-            <Link href="/cart/" className="btn btn-primary btn-block" onClick={close}>View cart</Link>
+            {(() => {
+              const wa = whatsappOrderHref(settings, lines.filter((l) => l.product.inStock !== false), { subtotal, discount, total }, coupon);
+              return wa ? <a className="btn btn-primary btn-block" href={wa} target="_blank" rel="noopener noreferrer">{settings.whatsappOrderLabel || 'Order on WhatsApp'}</a> : null;
+            })()}
+            <Link href="/cart/" className={`btn btn-block ${settings.whatsappOrders && settings.whatsapp ? 'btn-outline' : 'btn-primary'}`} onClick={close}>View cart</Link>
             {settings.paymentNote && <p className="note">{settings.paymentNote}</p>}
           </div>
         )}
