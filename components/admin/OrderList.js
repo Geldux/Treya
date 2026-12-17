@@ -8,9 +8,9 @@ export const STATUS = { pending: ['Waiting for payment', ''], paid: ['Paid', 'ok
 export const FULFIL = { new: 'New', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
 const TABS = [['to-ship', 'To ship'], ['paid', 'All paid'], ['all', 'Everything']];
 
-export default function OrderList({ initial, stats }) {
-  const [tab, setTab] = useState('to-ship');
-  const [q, setQ] = useState('');
+export default function OrderList({ initial, stats, search = '' }) {
+  const [tab, setTab] = useState(search ? 'all' : 'to-ship');
+  const [q, setQ] = useState(search);
   const [items, setItems] = useState(initial);
   const [more, setMore] = useState(initial.length >= 100);
   useEffect(() => {

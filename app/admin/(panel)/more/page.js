@@ -6,7 +6,9 @@ export default async function More() {
   const admin = await requireAdmin();
   const links = [
     ['/admin/website/announcement', 'Promo line at the top', 'Turn the top message on or off'],
+    ['/admin/customers', 'Customers', 'Everyone who has bought, with their orders'],
     ['/admin/payments', 'Payments', 'Razorpay, delivery charges and discount codes'],
+    ['/admin/website/tax', 'GST and invoices', 'Your GSTIN, tax rates and invoice numbers'],
     ['/admin/website', 'Website', 'Homepage, menus, pages, blog and more'],
     ['/admin/media', 'Photos', 'Upload and manage photos'],
     ['/admin/usage', 'Usage and limits', 'How full the free storage is, and what the site can handle'],

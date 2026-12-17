@@ -44,6 +44,7 @@ export default async function SiteLayout({ children }) {
     navigation: site.navigation,
     products: site.products.map(cardProduct),
     payments: site.payments,
+    tax: { enabled: Boolean(site.tax?.enabled), pricesIncludeTax: site.tax?.pricesIncludeTax !== false, defaultRate: site.tax?.defaultRate, shippingRate: site.tax?.shippingRate, state: site.tax?.state || '' },
     paymentsReady: paymentsConfigured(),
     offers: site.offers,
     hasCoupons: site.hasCoupons,

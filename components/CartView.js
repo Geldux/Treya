@@ -8,7 +8,7 @@ import { inr } from './format';
 import { checkCoupon } from '@/lib/server/public-actions';
 import { whatsappOrderHref } from '@/lib/order';
 
-function CouponBox() {
+export function CouponBox() {
   const { coupon, setCoupon } = useStore();
   const { couponError, discount } = useCartLines();
   const [code, setCode] = useState('');

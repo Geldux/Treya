@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import Breadcrumbs from '@/components/Breadcrumbs';
 import Gallery from '@/components/Gallery';
 import Accordion from '@/components/Accordion';
-import AddToCart from '@/components/AddToCart';
+import AddToCart, { BuyNow } from '@/components/AddToCart';
 import Carousel from '@/components/Carousel';
 import ProductCard from '@/components/ProductCard';
 import Price from '@/components/Price';
@@ -13,7 +13,7 @@ import { img } from '@/lib/media';
 import { pic } from '@/lib/image';
 import { abs } from '@/lib/site-url';
 import { jsonLd } from '@/lib/json-ld';
-import { priceFor, cardProduct } from '@/lib/pricing';
+import { priceFor, cardProduct, available } from '@/lib/pricing';
 
 export async function generateStaticParams() {
   const { products } = await getPublishedSite();
@@ -58,7 +58,7 @@ export default async function ProductPage({ params }) {
       url: abs(`/products/${p.slug}/`),
       priceCurrency: 'INR',
       price: String(priceFor(p, site.offers).price ?? p.price),
-      availability: p.inStock === false ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+      availability: !available(p) ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
     },
   };
   return (
@@ -77,7 +77,10 @@ export default async function ProductPage({ params }) {
               <div className="pdp__meta">{pp.taxNote && <span className="note">{pp.taxNote}</span>}{p.size && <span className="note">Net quantity: {p.size}</span>}</div>
             </div>
             <div className="pdp__actions">
-              <AddToCart slug={p.slug} className="btn btn-primary btn-block" />
+              <div className="pdp__buttons">
+                <AddToCart slug={p.slug} className="btn btn-outline btn-block" />
+                <BuyNow slug={p.slug} />
+              </div>
               {site.settings.paymentNote && <p className="note">{site.settings.paymentNote}</p>}
             </div>
             {pp.perks?.length > 0 && <div className="pdp__perks">{pp.perks.map((k, i) => <div key={i}><Icon name={k.icon || 'leaf'} />{k.text}</div>)}</div>}

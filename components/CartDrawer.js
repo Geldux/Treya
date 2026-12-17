@@ -19,7 +19,7 @@ export function CartLines() {
         <div className="qty">
           <button aria-label={`Remove one ${p.short || p.name}`} onClick={() => setQty(slug, qty - 1)}><Icon name="minus" size={14} /></button>
           <span aria-live="polite">{qty}</span>
-          <button aria-label={`Add one ${p.short || p.name}`} onClick={() => setQty(slug, qty + 1)}><Icon name="plus" size={14} /></button>
+          <button aria-label={`Add one ${p.short || p.name}`} onClick={() => setQty(slug, qty + 1)} disabled={qty >= Math.min(20, p.max ?? 20)}><Icon name="plus" size={14} /></button>
         </div>
       </div>
       <b>{inr(price * qty)}</b>

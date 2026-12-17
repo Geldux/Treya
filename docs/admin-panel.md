@@ -49,10 +49,22 @@ Website edits are drafts until published. Every publish keeps a version (last 40
 - Admin: Orders (to ship, paid, all; search; progress and notes; download as CSV with formula-safe cells), Payments (status of keys and webhook), Payments and delivery settings, discount codes with total and once-per-customer limits.
 - Unpaid checkouts turn to "Not paid" after two days. Checkout is limited to 10 tries per network in 15 minutes, with the bot check and trap field.
 
+## GST, invoices and store tools
+
+- GST and invoices (Website › GST and invoices, owners only): GST on or off, business name, GSTIN (format checked, and its first two digits must match the state), registered address, state, whether prices include GST, the default rate, the rate on delivery, the invoice prefix and a note. Each product can set its own GST rate (0, 3, 5, 12, 18, 28 or 40 percent, or the store default) and an HSN code.
+- The server works out GST for every order in paise: the code discount is spread over the items it covers, the delivery charge is taxed at its own rate, and the split is CGST + SGST when the customer is in the business's state and IGST otherwise. When prices include GST the total stays the same and the GST inside it is shown; when they do not, GST is added and the total is rounded to whole rupees with a round off line. Each order keeps a copy of the seller's GST details, so an invoice never changes later.
+- Invoices: an order gets its invoice number only once it is paid, in order within each Indian financial year (`TRY/26-27/0001`). The customer opens it from their order page (`/invoice/?o=…&t=…`, private link, paid orders only, hidden from search engines); the team opens any invoice from the order. Print or Save as PDF gives the PDF.
+- Stock: a product can count stock. Paid orders take items off the count once, the product shows out of stock at zero and the shop pages refresh by themselves, the cart and checkout never allow more than is left, cancelling an order puts the items back, and the dashboard warns when stock falls to the level set on the product.
+- Orders: courier, tracking number and tracking link (https only) are shown to the customer with the order's progress. Owners can refund all or part of an order from the order page; the refund goes through Razorpay and is written in the activity log.
+- Customers: everyone who has paid, grouped by mobile number, with orders and amount spent; search and download as CSV.
+- Customers can find an order with its number and their mobile number at `/order-status/` (8 tries per 15 minutes per network, with the bot check and trap field).
+- Checkout: returning customers see their saved details and pay in one tap, email is optional, discount codes can be added on the checkout page, and product pages have a Buy now button that goes straight to checkout.
+- Owner only: Payments and delivery, GST and invoices, refunds, team and activity.
+
 ## Status
 
 Live: the database is connected to Production and the first owner account exists, so `/admin/setup` is closed. `ADMIN_SETUP_CODE` can be deleted from the Vercel project settings.
 
 ## Testing
 
-The admin flows (setup, sign in limits, 2-step, temporary passwords, roles, products, photos, promo line, drafts and publish, version conflicts, offers, coupon codes and their limits, team changes, activity log) were checked end to end against a real Postgres database with a production build.
+The admin flows (setup, sign in limits, 2-step, temporary passwords, roles, products, photos, promo line, drafts and publish, version conflicts, offers, coupon codes and their limits, team changes, activity log, payments, GST, invoices, stock, refunds, order lookup and customers) were checked end to end against a real Postgres database with a production build.

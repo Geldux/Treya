@@ -225,3 +225,6 @@
 .a-meter--warn span { background: #c9922e; }
 .a-meter--bad span { background: #b4442f; }
 .a-page > .a-card + .a-card { margin-top: 12px; }
+.a-grid2 { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .a-grid2 { grid-template-columns: 1fr 1fr; } }
+.a-stock-low { color: var(--a-err); font-weight: 600; }

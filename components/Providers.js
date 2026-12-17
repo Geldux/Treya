@@ -40,14 +40,21 @@ export function Providers({ children, site }) {
     toastTimer.current = setTimeout(() => setToast(''), 2200);
   }, []);
 
-  const add = useCallback((slug, qty = 1) => {
+  // Most of one product in a cart: 20, or fewer when only that many are in stock.
+  const products = site?.products;
+  const cap = useCallback((slug, qty) => {
+    const p = products?.find((x) => x.slug === slug);
+    return Math.max(0, Math.min(qty, 20, p && p.max !== undefined ? p.max : 20));
+  }, [products]);
+  const add = useCallback((slug, qty = 1, { open = true } = {}) => {
     setItems((cur) => {
       const found = cur.find((i) => i.slug === slug);
-      return found ? cur.map((i) => (i.slug === slug ? { ...i, qty: i.qty + qty } : i)) : [...cur, { slug, qty }];
+      if (found) return cur.map((i) => (i.slug === slug ? { ...i, qty: Math.max(1, cap(slug, i.qty + qty)) } : i));
+      return [...cur, { slug, qty: Math.max(1, cap(slug, qty)) }];
     });
-    setCartOpen(true);
-  }, []);
-  const setQty = useCallback((slug, qty) => setItems((cur) => (qty <= 0 ? cur.filter((i) => i.slug !== slug) : cur.map((i) => (i.slug === slug ? { ...i, qty } : i)))), []);
+    if (open) setCartOpen(true);
+  }, [cap]);
+  const setQty = useCallback((slug, qty) => setItems((cur) => (qty <= 0 ? cur.filter((i) => i.slug !== slug) : cur.map((i) => (i.slug === slug ? { ...i, qty: Math.max(1, cap(slug, qty)) } : i)))), [cap]);
   const clear = useCallback(() => setItems([]), []);
   const setCoupon = useCallback((c) => { setCouponState(c); try { c ? localStorage.setItem(COUPON_KEY, JSON.stringify(c)) : localStorage.removeItem(COUPON_KEY); } catch {} }, []);
 
