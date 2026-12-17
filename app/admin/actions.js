@@ -550,6 +550,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   const where = [];
   const args = [];
   if (filter === 'to-ship') where.push("status = 'paid' and fulfilment in ('new', 'packed')");
+  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded') and fulfilment = 'shipped'");
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
   if (s) {
@@ -569,7 +570,8 @@ export async function getOrder(id) {
   const { rows } = await query('select * from orders where id = $1', [id]);
   if (!rows[0]) return null;
   const { view_token, ip, ...o } = rows[0];
-  return o;
+  // The customer's own order page, so the team can send it with a shipping update.
+  return { ...o, customer_path: `/checkout/success/?o=${encodeURIComponent(o.number)}&t=${encodeURIComponent(view_token)}` };
 }
 
 const oneLine = (v, max) => String(v ?? '').replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -603,7 +605,9 @@ export async function updateOrder(id, changes) {
     if (next !== 'cancelled' && o.fulfilment === 'cancelled' && !o.stock_taken && o.status === 'paid') soldOut = await takeStock(c, o);
     await c.query(
       `update orders set fulfilment = $2, note = $3, courier = $4, tracking_number = $5, tracking_url = $6,
-              shipped_at = case when $2 in ('shipped', 'delivered') then coalesce(shipped_at, now()) else shipped_at end, updated_at = now()
+              packed_at = case when $2 in ('packed', 'shipped', 'delivered') then coalesce(packed_at, now()) else packed_at end,
+              shipped_at = case when $2 in ('shipped', 'delivered') then coalesce(shipped_at, now()) else shipped_at end,
+              delivered_at = case when $2 = 'delivered' then coalesce(delivered_at, now()) else delivered_at end, updated_at = now()
         where id = $1`, [id, next, note, courier, trackingNumber, trackingUrl]);
     return { number: o.number, fulfilment: next, restocked: restock };
   });

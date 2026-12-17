@@ -636,3 +636,12 @@ a, button, [role="button"], input, select, textarea, label { -webkit-tap-highlig
 .lookup { display: grid; gap: 12px; max-width: 420px; width: 100%; text-align: left; }
 
 .inv-test { background: #fff4d6; border: 1px solid #f0d98a; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; font-size: 13px; }
+/* packing slip */
+.slip-label { border: 2px dashed #1c1c1c; border-radius: 10px; padding: 18px; margin-bottom: 20px; font-size: 15px; line-height: 1.45; }
+.slip-label p { margin: 0; }
+.slip-to { text-transform: uppercase; letter-spacing: 0.08em; font-size: 11px; color: #6b6b6b; }
+.slip-name { font-size: 22px; font-weight: 700; margin: 4px 0 !important; }
+.slip-pin { font-size: 20px; font-weight: 700; letter-spacing: 0.06em; margin: 4px 0 !important; }
+.slip-order { margin-top: 10px !important; font-weight: 600; }
+.slip-from { margin-top: 8px !important; font-size: 12px; color: #6b6b6b; }
+.slip table { min-width: 0; }
