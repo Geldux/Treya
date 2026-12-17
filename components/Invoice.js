@@ -20,6 +20,7 @@ export default function Invoice({ data, back }) {
         {back}
         <PrintButton />
       </div>
+      {o.test && <p className="inv-test">Test order paid with Razorpay test keys. Not a real sale.</p>}
       <article className="inv">
         <header className="inv-top">
           <div>

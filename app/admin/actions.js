@@ -13,7 +13,8 @@ import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/c
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
-import { refundPayment, takeStock, returnStock, paymentsConfigured } from '@/lib/server/payments';
+import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode } from '@/lib/server/payments';
+const realOnly = () => (testMode() ? '' : ' and not test');
 
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
@@ -557,7 +558,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   }
   args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test
        from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
   return rows;
 }
@@ -659,7 +660,7 @@ export async function listCustomers(search = '', offset = 0) {
             (array_agg(customer->>'city' order by created_at desc))[1] as city,
             (array_agg(customer->>'state' order by created_at desc))[1] as state,
             count(*)::int as orders, sum(total - refunded_paise / 100)::int as spent, max(paid_at) as last_order
-       from orders where status in ('paid', 'partially_refunded', 'refunded') ${where}
+       from orders where status in ('paid', 'partially_refunded', 'refunded')${realOnly()} ${where}
       group by customer->>'phone' order by max(paid_at) desc limit 100 offset $${args.length}`, args);
   return rows;
 }
@@ -669,7 +670,7 @@ export async function orderStats() {
   const { rows } = await query(`select
       count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship,
       count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
-      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())), 0)::int as month_sales
+      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);
   return rows[0];
 }
@@ -679,7 +680,7 @@ export async function salesSummary() {
   await requireAdmin();
   const { rows } = await query(`with o as (
       select total - refunded_paise / 100 as net, paid_at from orders
-       where status in ('paid', 'partially_refunded', 'refunded') and paid_at > now() - interval '31 days'),
+       where status in ('paid', 'partially_refunded', 'refunded') and paid_at > now() - interval '31 days'${realOnly()}),
     d as (select (date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') as start)
     select
       coalesce(sum(net) filter (where paid_at >= (select start from d)), 0)::int as today,

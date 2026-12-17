@@ -634,3 +634,5 @@ a, button, [role="button"], input, select, textarea, label { -webkit-tap-highlig
 .track li.is-done::before { background: var(--forest, #15400b); }
 .track-card p { margin: 0 0 4px; }
 .lookup { display: grid; gap: 12px; max-width: 420px; width: 100%; text-align: left; }
+
+.inv-test { background: #fff4d6; border: 1px solid #f0d98a; border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; font-size: 13px; }

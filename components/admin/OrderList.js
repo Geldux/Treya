@@ -41,7 +41,7 @@ export default function OrderList({ initial, stats, search = '' }) {
               <li key={o.id} className="a-prow">
                 <Link href={`/admin/orders/${o.id}`} className="a-prow__main a-prow__main--text">
                   <span><b>{o.number} · {rupees(o.total)}</b><small>{o.name}{o.city ? `, ${o.city}` : ''} · {when(o.paid_at || o.created_at)}</small>
-                    <span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{o.status === 'paid' && <em className="a-pill">{FULFIL[o.fulfilment]}</em>}</span></span>
+                    <span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{o.status === 'paid' && <em className="a-pill">{FULFIL[o.fulfilment]}</em>}{o.test && <em className="a-pill">Test</em>}</span></span>
                 </Link>
               </li>
             );

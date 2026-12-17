@@ -54,7 +54,7 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn }) {
         <h1>Order {order.number}</h1>
         {order.invoice_number && <a className="a-btn" href={`/admin/invoice/${order.id}`} target="_blank" rel="noopener">Invoice {order.invoice_number}</a>}
       </div>
-      <p className="a-sub"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em> Placed {when(order.created_at)}{order.paid_at ? ` · paid ${when(order.paid_at)}` : ''}{order.payment_method ? ` · ${order.payment_method}` : ''}</p>
+      <p className="a-sub"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{order.test && <em className="a-pill">Test order, no real money</em>} Placed {when(order.created_at)}{order.paid_at ? ` · paid ${when(order.paid_at)}` : ''}{order.payment_method ? ` · ${order.payment_method}` : ''}</p>
       {order.failure_reason && !paid && <p className="a-notice">{order.failure_reason}</p>}
 
       <div className="a-card a-fields">
