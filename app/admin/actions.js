@@ -559,7 +559,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   }
   args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test, risk
        from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
   return rows;
 }

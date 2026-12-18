@@ -11,7 +11,7 @@ export default function SetupForm({ enabled }) {
         <h1>Create the owner account</h1>
         {!enabled ? <p>Setup is switched off. A setup code has to be added in the hosting settings first.</p> : (
           <form action={action} className="a-fields">
-            <input type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="a-hp" defaultValue="" />
+            <input type="text" name="tr_hp_9" tabIndex={-1} autoComplete="off" aria-hidden="true" className="a-hp" defaultValue="" />
             <p className="a-help">This works once. After the owner account exists, this page closes and everyone else is added from Team.</p>
             <label className="a-field"><span>Setup code</span><input name="code" type="password" autoComplete="off" required /></label>
             <label className="a-field"><span>Your name</span><input name="name" autoComplete="name" required /></label>
