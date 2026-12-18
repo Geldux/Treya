@@ -23,7 +23,7 @@ export default async function InfoPage({ params }) {
       <div className="container prose">
         <h1>{p.title}</h1>
         {paras(p.intro).map((t, i) => <p key={i}>{t}</p>)}
-        {p.showLogo && <img className="logo-block" {...pic('treya-logo', '320px', 640)} alt={`${site.settings.brandName} logo`} width="1002" height="692" />}
+        {p.showLogo && <><img className="logo-block logo-light" {...pic('treya-logo', '320px', 640)} alt={`${site.settings.brandName} logo`} width="1002" height="692" /><img className="logo-block logo-dark" {...pic('treya-logo-light', '320px', 640)} alt="" aria-hidden="true" width="1002" height="692" /></>}
         {p.sections.map((s, i) => (
           <section key={i}>{s.heading && <h2>{s.heading}</h2>}{paras(s.text).map((t, j) => <p key={j}>{t}</p>)}</section>
         ))}

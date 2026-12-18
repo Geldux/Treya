@@ -2,6 +2,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icons';
+import ThemeLogo from './ThemeLogo';
 import SmartLink from './SmartLink';
 import { useStore, useSite } from './Providers';
 import { contact } from '@/lib/contact';
@@ -60,7 +61,7 @@ export default function MenuDrawer() {
       <div className={`overlay${menuOpen ? ' is-open' : ''}`} onClick={close} aria-hidden="true" />
       <nav className={`menu-drawer${menuOpen ? ' is-open' : ''}`} aria-label="Main menu" role="dialog" aria-modal="true" aria-hidden={!menuOpen} inert={!menuOpen ? true : undefined}>
         <div className="menu-drawer__top">
-          <Link href="/" className="logo" onClick={close} aria-label={`${settings.brandName} home`}><img {...pic(settings.logo, '104px', 256)} alt={settings.brandName} width="640" height="345" /></Link>
+          <Link href="/" className="logo" onClick={close} aria-label={`${settings.brandName} home`}><ThemeLogo settings={settings} sizes="104px" /></Link>
           <button ref={closeRef} className="icon-btn" aria-label="Close menu" onClick={close}><Icon name="close" /></button>
         </div>
         <div className="menu-grid">

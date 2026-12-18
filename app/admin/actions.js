@@ -301,14 +301,14 @@ export async function saveOffer(id, value, version) {
   if (o.kind === 'percent' && o.value > 90) errors.push('A percent discount can be at most 90%.');
   if (o.startsAt && o.endsAt && new Date(o.endsAt) <= new Date(o.startsAt)) errors.push('The end must be after the start.');
   if (errors.length) return { ok: false, error: errors[0], errors };
-  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email, o.maxUses || null, Boolean(o.oncePerCustomer)];
+  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email, o.maxUses || null, Boolean(o.oncePerCustomer), o.showCode !== false];
   try {
     let row;
     if (!id) {
-      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by, max_uses, once_per_customer) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *', vals));
+      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by, max_uses, once_per_customer, show_code) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *', vals));
       await audit(admin, 'Created offer', o.name);
     } else {
-      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, max_uses=$12, once_per_customer=$13, updated_at=now(), version=version+1 where id=$14 and version=$15 returning *', [...vals, id, version]));
+      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, max_uses=$12, once_per_customer=$13, show_code=$14, updated_at=now(), version=version+1 where id=$15 and version=$16 returning *', [...vals, id, version]));
       if (!row) return { ok: false, conflict: true, error: 'This offer was changed somewhere else after you opened it. Reload to see the latest.' };
       await audit(admin, 'Edited offer', o.name);
     }

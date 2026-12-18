@@ -6,6 +6,7 @@ import { useCartLines } from './useCartLines';
 import { inr } from './format';
 import { pic } from '@/lib/image';
 import { whatsappOrderHref } from '@/lib/order';
+import CouponOffers from './CouponOffers';
 
 export function CartLines() {
   const { setQty } = useStore();
@@ -51,6 +52,7 @@ export default function CartDrawer() {
         </div>
         {lines.length > 0 && (
           <div className="cart-drawer__foot">
+            <CouponOffers limit={1} />
             {discount > 0 && <div className="cart-row"><span>Code discount</span><span>− {inr(discount)}</span></div>}
             <div className="cart-row strong"><span>{discount > 0 ? 'Total' : 'Subtotal'}</span><span>{inr(discount > 0 ? total : subtotal)}</span></div>
             {online && <Link href="/checkout/" className="btn btn-primary btn-block" onClick={close}>{settings.checkoutLabel || 'Checkout'}</Link>}

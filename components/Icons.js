@@ -1,6 +1,8 @@
 // Simple line icons drawn for Treya. Stroke icons inherit currentColor.
 const P = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" /></>,
+  moon: <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   cart: <><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L21 8H6.2" /><circle cx="10" cy="20" r="1.4" /><circle cx="17" cy="20" r="1.4" /></>,
   whatsapp: <><path d="M4 20l1.3-3.8A8 8 0 1 1 8 19z" /><path d="M9 9.5c.3 2.3 2.2 4.2 4.5 4.6l1-1.1 1.8.8-.3 1.4c-3.6.3-7.5-3.6-7.2-7.2l1.4-.3.8 1.8z" /></>,

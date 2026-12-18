@@ -7,6 +7,7 @@ import { useCartLines } from './useCartLines';
 import { inr } from './format';
 import { checkCoupon } from '@/lib/server/public-actions';
 import { whatsappOrderHref } from '@/lib/order';
+import CouponOffers from './CouponOffers';
 
 export function CouponBox() {
   const { coupon, setCoupon } = useStore();
@@ -17,9 +18,10 @@ export function CouponBox() {
   if (coupon) {
     return (
       <div className="coupon">
-        <p><b>{coupon.code}</b> {discount > 0 ? `saves you ${inr(discount)}` : ''}</p>
+        <p><b>{coupon.code}</b> {discount > 0 ? `applied, you save ${inr(discount)}` : ''}</p>
         {couponError && <p className="note" role="alert">{couponError}</p>}
-        <button className="link-btn" onClick={() => setCoupon(null)}>Remove code</button>
+        <button type="button" className="link-btn" onClick={() => setCoupon(null)}>Remove code</button>
+        <CouponOffers />
       </div>
     );
   }
@@ -32,6 +34,7 @@ export function CouponBox() {
       setBusy(false);
       if (res.offer) { setCoupon(res.offer); setCode(''); } else setMsg(res.error);
     }}>
+      <CouponOffers />
       <label htmlFor="coupon">Have a code?</label>
       <div className="coupon__row">
         <input id="coupon" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Enter code" autoCapitalize="characters" maxLength={24} />

@@ -58,12 +58,14 @@ export default function Checkout() {
     } catch {}
   }, []);
   const set = (k, v) => setC((x) => ({ ...x, [k]: v }));
+  const online = paymentsReady && payments?.onlinePayments !== false;
+  // Load Razorpay's window in the background as soon as checkout opens, so Pay opens it at once.
+  useEffect(() => { if (online && lines.length) loadRazorpay(); }, [online, lines.length]);
   const shipping = shippingFor(total, payments);
   const gst = orderTax({
     lines: lines.map((l) => ({ slug: l.slug, qty: l.qty, price: l.price, gstRate: l.product.gstRate })),
     discount, discountSlugs: coupon?.productSlugs || [], shipping, tax, buyerState: c.state,
   });
-  const online = paymentsReady && payments?.onlinePayments !== false;
 
   if (!lines.length) return <div className="co-empty"><p>Your cart is empty.</p><Link href="/collections/all-products/" className="btn btn-dark">Shop products</Link></div>;
   if (!online) return <div className="co-empty"><p>Checkout is not open right now. Please contact us to order.</p><Link href="/cart/" className="btn btn-outline">Back to cart</Link></div>;
@@ -172,6 +174,10 @@ export default function Checkout() {
         {payments.checkoutNote && <p className="note">{payments.checkoutNote}</p>}
         <Link href="/cart/" className="link-btn">Edit cart</Link>
       </aside>
+      <div className="co-paybar">
+        <div><span className="note">Total</span><b>{inr(toPay)}</b>{discount > 0 && <span className="co-paybar__save">You save {inr(discount)}</span>}</div>
+        <button className="btn btn-primary" disabled={!!busy}>{busy ? 'Please wait' : (payments.payButtonLabel || 'Pay securely')}</button>
+      </div>
     </form>
   );
 }

@@ -16,6 +16,10 @@ import { paymentsConfigured } from '@/lib/server/payments';
 // lines don't need this: the browser checks their start and end times.
 export const revalidate = 3600;
 
+// Runs before the page is drawn, so a dark mode visitor never sees a white flash. A choice
+// made with the header switch wins; otherwise the phone or computer setting is used.
+const THEME_SCRIPT = `try{var t=localStorage.getItem('treya-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';document.documentElement.dataset.theme=t;var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='dark'?'#0f1510':'#FFFAEE')}catch(e){}`;
+
 export async function generateMetadata() {
   const { settings } = await getSite();
   return {
@@ -48,9 +52,11 @@ export default async function SiteLayout({ children }) {
     paymentsReady: paymentsConfigured(),
     offers: site.offers,
     hasCoupons: site.hasCoupons,
+    coupons: site.coupons || [],
   };
   return (
     <Providers site={shared}>
+      <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       <a href="#main" className="skip-link">Skip to content</a>
       {site.preview && <PreviewBanner />}
       <AnnouncementBar data={site.announcement} />

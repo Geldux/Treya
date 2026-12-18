@@ -6,6 +6,7 @@ import AddToCart, { BuyNow } from '@/components/AddToCart';
 import Carousel from '@/components/Carousel';
 import ProductCard from '@/components/ProductCard';
 import Price from '@/components/Price';
+import { ProductCoupons } from '@/components/CouponOffers';
 import Icon from '@/components/Icons';
 import { ReviewsCarousel } from '@/components/home/Sections';
 import { getSite, getPublishedSite } from '@/lib/server/content';
@@ -74,6 +75,7 @@ export default async function ProductPage({ params }) {
             {pp.badge && <span className="pdp__badge"><span><Icon name="leaf" /></span>{pp.badge}</span>}
             <div className="pdp__pricebox">
               <Price product={p} big />
+              <ProductCoupons slug={p.slug} />
               <div className="pdp__meta">{pp.taxNote && <span className="note">{pp.taxNote}</span>}{p.size && <span className="note">Net quantity: {p.size}</span>}</div>
             </div>
             <div className="pdp__actions">
