@@ -80,6 +80,14 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
       </div>
       <p className="a-sub"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{paid && <em className="a-pill">{FULFIL[now]}</em>}{order.test && <em className="a-pill">Test order, no real money</em>} Placed {when(order.created_at)}</p>
       {order.failure_reason && !paid && <p className="a-notice">{order.failure_reason}</p>}
+      {cod && now !== 'delivered' && now !== 'cancelled' && Array.isArray(order.risk) && order.risk.length > 0 && (
+        <div className="a-notice">
+          <b>Check this order before you ship it</b>
+          <ul style={{ margin: 0, paddingLeft: 18 }}>{order.risk.map((r) => <li key={r}>{r}</li>)}</ul>
+          <small>A quick call or WhatsApp to {first} to confirm the order and address saves a wasted return trip.</small>
+          {c.phone && <span className="a-row"><a className="a-btn" href={`tel:+91${c.phone}`}>Call {c.phone}</a></span>}
+        </div>
+      )}
 
       {paid && now !== 'cancelled' && (
         <div className="a-card a-fields a-next">
