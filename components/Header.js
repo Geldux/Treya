@@ -5,7 +5,8 @@ import Icon from './Icons';
 import SmartLink from './SmartLink';
 import { useStore, useSite } from './Providers';
 import { contact } from '@/lib/contact';
-import { pic } from '@/lib/image';
+import ThemeLogo from './ThemeLogo';
+import ThemeToggle from './ThemeToggle';
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -24,7 +25,7 @@ export default function Header() {
     <header className={`site-header${scrolled ? ' is-scrolled' : ''}`}>
       <div className="site-header__inner">
         <Link href="/" className="logo" aria-label={`${settings.brandName} home`}>
-          <img {...pic(settings.logo, '(min-width: 900px) 104px, 82px', 256)} alt={settings.brandName} width="640" height="345" fetchPriority="high" />
+          <ThemeLogo settings={settings} sizes="(min-width: 900px) 104px, 82px" priority />
         </Link>
         <nav className="site-nav" aria-label="Main">
           {navigation.headerLinks.map((l, i) => <SmartLink key={i} href={l.link}>{l.label}</SmartLink>)}
@@ -32,6 +33,7 @@ export default function Header() {
         <div className="site-header__actions">
           {navigation.headerButton?.label && <SmartLink href={navigation.headerButton.link} className="btn btn-primary btn-sm hide-mobile">{navigation.headerButton.label}</SmartLink>}
           {c.whatsappHref && <a href={c.whatsappHref} className="icon-btn" aria-label="Chat with us on WhatsApp"><Icon name="whatsapp" /></a>}
+          <ThemeToggle />
           <button className="icon-btn" aria-label={`Open cart, ${count} items`} onClick={() => setCartOpen(true)}>
             <Icon name="cart" />
             {count > 0 && <span className="cart-count">{count}</span>}

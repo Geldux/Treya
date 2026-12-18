@@ -45,7 +45,7 @@ export default function ProductList({ initial }) {
               <Link href={`/admin/products/${p.id}`} className="a-prow__main">
                 <img src={img(p.images?.[0])} alt="" />
                 <span><b>{p.name}</b><small>{rupees(p.price)}{p.mrp > p.price ? ` · MRP ${rupees(p.mrp)}` : ''} · {p.size}</small>
-                  <span className="a-row"><em className={`a-pill${p.status === 'live' ? ' a-pill--ok' : ''}`}>{LABEL[p.status]}</em>{p.inStock === false && <em className="a-pill a-pill--warn">Out of stock</em>}</span></span>
+                  <span className="a-row"><em className={`a-pill${p.status === 'live' ? ' a-pill--ok' : ''}`}>{LABEL[p.status]}</em>{(p.inStock === false || (p.trackStock && !(p.stock > 0))) && <em className="a-pill a-pill--warn">Out of stock</em>}{p.trackStock && p.stock > 0 && <em className={`a-pill${p.lowStockAt && p.stock <= p.lowStockAt ? ' a-pill--warn' : ''}`}>{p.stock} in stock</em>}</span></span>
               </Link>
               <div className="a-prow__tools">
                 {p.status !== 'archived' && <>

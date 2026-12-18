@@ -9,7 +9,7 @@ export default function StickyCta() {
   const { navigation } = useSite();
   const b = navigation.stickyButton || {};
   const [show, setShow] = useState(false);
-  const hidden = !b.show || !b.label || path.startsWith('/hair-test') || path.startsWith('/cart') || path.startsWith('/products');
+  const hidden = !b.show || !b.label || path.startsWith('/hair-test') || path.startsWith('/cart') || path.startsWith('/checkout') || path.startsWith('/products');
   useEffect(() => {
     const onScroll = () => setShow(window.scrollY > 380);
     onScroll();

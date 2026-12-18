@@ -225,3 +225,16 @@
 .a-meter--warn span { background: #c9922e; }
 .a-meter--bad span { background: #b4442f; }
 .a-page > .a-card + .a-card { margin-top: 12px; }
+.a-grid2 { display: grid; gap: 12px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .a-grid2 { grid-template-columns: 1fr 1fr; } }
+.a-stock-low { color: var(--a-err); font-weight: 600; }
+.a-next { border-color: var(--a-accent, #15400b); }
+.a-steps { list-style: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0; margin: 0 0 6px; }
+.a-steps li { border-top: 5px solid #e6e1d4; padding-top: 6px; font-size: 13px; display: grid; }
+.a-steps li.is-done { border-top-color: #15400b; }
+.a-steps small { color: #777; font-size: 11px; }
+.a-dl { margin: 0; display: grid; gap: 6px; }
+.a-dl div { display: grid; grid-template-columns: 96px 1fr; gap: 10px; }
+.a-dl dt { color: #777; }
+.a-dl dd { margin: 0; word-break: break-word; }
+.a-fields > .a-link { justify-self: start; }

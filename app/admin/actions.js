@@ -13,6 +13,8 @@ import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/c
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
+import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
+const realOnly = () => (testMode() ? '' : ' and not test');
 
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
@@ -146,7 +148,10 @@ export async function saveDoc(key, value, version, publish, force = false) {
   const admin = await requireAdmin();
   const def = DOCS[key];
   if (!def) return fail('Unknown section.');
-  const { value: clean, errors } = sanitize(def.fields, value);
+  if (def.ownerOnly && admin.role !== 'owner') return fail('Only an owner can change this section.');
+  const { value: cleaned, errors } = sanitize(def.fields, value);
+  const clean = def.clean ? def.clean(cleaned) : cleaned;
+  if (def.validate) errors.push(...def.validate(clean));
   if (errors.length) return { ok: false, error: errors[0], errors };
   const goLive = Boolean(publish || def.live);
   try {
@@ -179,6 +184,7 @@ export async function saveDoc(key, value, version, publish, force = false) {
 export async function discardDraft(key) {
   const admin = await requireAdmin();
   if (!DOCS[key]) return fail('Unknown section.');
+  if (DOCS[key].ownerOnly && admin.role !== 'owner') return fail('Only an owner can change this section.');
   await query('update site_content set draft = published, version = version + 1, updated_at = now(), updated_by = $2 where key = $1', [key, admin.email]);
   await audit(admin, 'Threw away draft', DOCS[key].title);
   return loadDoc(key);
@@ -209,6 +215,8 @@ export async function saveProduct(id, value, version) {
   const admin = await requireAdmin();
   const { value: clean, errors } = sanitize(PRODUCT_FIELDS, value);
   if (clean.mrp && clean.mrp < clean.price) errors.push('MRP can’t be lower than the selling price. Leave MRP empty if there is none.');
+  if (clean.hsn && !/^\d{4}(\d{2}){0,2}$/.test(clean.hsn)) errors.push('HSN code should be 4, 6 or 8 digits.');
+  if (clean.trackStock && clean.stock === null) errors.push('Enter how many items are in stock, or switch off stock counting.');
   if (errors.length) return { ok: false, error: errors[0], errors };
   const { slug, ...data } = clean;
   try {
@@ -293,14 +301,14 @@ export async function saveOffer(id, value, version) {
   if (o.kind === 'percent' && o.value > 90) errors.push('A percent discount can be at most 90%.');
   if (o.startsAt && o.endsAt && new Date(o.endsAt) <= new Date(o.startsAt)) errors.push('The end must be after the start.');
   if (errors.length) return { ok: false, error: errors[0], errors };
-  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email, o.maxUses || null, Boolean(o.oncePerCustomer)];
+  const vals = [o.name, o.kind, o.value, o.code, o.minOrder || 0, o.productSlugs, o.startsAt || null, o.endsAt || null, o.active, o.badge, admin.email, o.maxUses || null, Boolean(o.oncePerCustomer), o.showCode !== false];
   try {
     let row;
     if (!id) {
-      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by, max_uses, once_per_customer) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning *', vals));
+      ({ rows: [row] } = await query('insert into offers (name, kind, value, code, min_order, product_slugs, starts_at, ends_at, active, badge, updated_by, max_uses, once_per_customer, show_code) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) returning *', vals));
       await audit(admin, 'Created offer', o.name);
     } else {
-      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, max_uses=$12, once_per_customer=$13, updated_at=now(), version=version+1 where id=$14 and version=$15 returning *', [...vals, id, version]));
+      ({ rows: [row] } = await query('update offers set name=$1, kind=$2, value=$3, code=$4, min_order=$5, product_slugs=$6, starts_at=$7, ends_at=$8, active=$9, badge=$10, updated_by=$11, max_uses=$12, once_per_customer=$13, show_code=$14, updated_at=now(), version=version+1 where id=$15 and version=$16 returning *', [...vals, id, version]));
       if (!row) return { ok: false, conflict: true, error: 'This offer was changed somewhere else after you opened it. Reload to see the latest.' };
       await audit(admin, 'Edited offer', o.name);
     }
@@ -534,14 +542,15 @@ export async function listActivity() {
 
 // ---------------------------------------------------------------- orders
 
-const ORDER_STATUSES = ['pending', 'paid', 'failed', 'abandoned', 'refunded', 'partially_refunded'];
+const ORDER_STATUSES = ['pending', 'paid', 'failed', 'abandoned', 'refunded', 'partially_refunded', 'cod'];
 const FULFILMENT = ['new', 'packed', 'shipped', 'delivered', 'cancelled'];
 
 export async function listOrders(filter = 'paid', search = '', offset = 0) {
   await requireAdmin();
   const where = [];
   const args = [];
-  if (filter === 'to-ship') where.push("status = 'paid' and fulfilment in ('new', 'packed')");
+  if (filter === 'to-ship') where.push("status in ('paid', 'cod') and fulfilment in ('new', 'packed')");
+  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped'");
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
   if (s) {
@@ -550,7 +559,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   }
   args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test
        from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
   return rows;
 }
@@ -561,28 +570,136 @@ export async function getOrder(id) {
   const { rows } = await query('select * from orders where id = $1', [id]);
   if (!rows[0]) return null;
   const { view_token, ip, ...o } = rows[0];
-  return o;
+  // The customer's own order page, so the team can send it with a shipping update.
+  return { ...o, customer_path: `/checkout/success/?o=${encodeURIComponent(o.number)}&t=${encodeURIComponent(view_token)}` };
 }
+
+const oneLine = (v, max) => String(v ?? '').replace(/[\u0000-\u001F\u007F<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 export async function updateOrder(id, changes) {
   const admin = await requireAdmin();
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) return fail('Order not found.');
   const fulfilment = FULFILMENT.includes(changes?.fulfilment) ? changes.fulfilment : null;
   const note = String(changes?.note ?? '').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').slice(0, 1000);
+  const courier = oneLine(changes?.courier, 60);
+  const trackingNumber = oneLine(changes?.trackingNumber, 60);
+  const rawUrl = String(changes?.trackingUrl ?? '').trim();
+  let trackingUrl = '';
+  if (rawUrl) {
+    try {
+      const u = new URL(rawUrl);
+      if (u.protocol !== 'https:' || u.username || u.password) throw new Error('bad');
+      trackingUrl = u.toString().slice(0, 400);
+    } catch { return fail('The tracking link must be a full https:// address from the courier.'); }
+  }
+  let soldOut = false;
+  let collected = false;
+  const out = await tx(async (c) => {
+    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken from orders where id = $1 for update', [id]);
+    const o = rows[0];
+    if (!o) return null;
+    const paid = o.status === 'paid' || o.status === 'partially_refunded' || o.status === 'cod';
+    const next = fulfilment && paid ? fulfilment : o.fulfilment;
+    // Cancelling puts the items back on the stock count; undoing a cancel takes them again.
+    const restock = next === 'cancelled' && o.fulfilment !== 'cancelled' && o.stock_taken;
+    if (restock) await returnStock(c, o);
+    if (next !== 'cancelled' && o.fulfilment === 'cancelled' && !o.stock_taken && (o.status === 'paid' || o.status === 'cod')) soldOut = await takeStock(c, o);
+    // Cash on delivery: once delivered, the courier has collected the money, so it counts as paid.
+    if (o.status === 'cod' && next === 'delivered') {
+      await c.query("update orders set status = 'paid', paid_at = coalesce(paid_at, now()) where id = $1", [id]);
+      collected = true;
+    }
+    await c.query(
+      `update orders set fulfilment = $2, note = $3, courier = $4, tracking_number = $5, tracking_url = $6,
+              packed_at = case when $2 in ('packed', 'shipped', 'delivered') then coalesce(packed_at, now()) else packed_at end,
+              shipped_at = case when $2 in ('shipped', 'delivered') then coalesce(shipped_at, now()) else shipped_at end,
+              delivered_at = case when $2 = 'delivered' then coalesce(delivered_at, now()) else delivered_at end, updated_at = now()
+        where id = $1`, [id, next, note, courier, trackingNumber, trackingUrl]);
+    return { number: o.number, fulfilment: next, restocked: restock };
+  });
+  if (!out) return fail('Order not found.');
+  if (collected) await afterPaid(id).catch((e) => console.error('Invoice after cash on delivery failed', e?.message));
+  await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
+  if (out.restocked || soldOut) refreshSite();
+  return { ok: true, fulfilment: out.fulfilment, restocked: out.restocked };
+}
+
+// Refund through Razorpay. Owners only. The money goes back to the customer's original
+// payment method; Razorpay then confirms it and the order updates again from the webhook.
+export async function refundOrder(id, rupees, reason) {
+  const admin = await requireAdmin('owner');
+  if (!/^[0-9a-f-]{36}$/i.test(String(id))) return fail('Order not found.');
+  if (!paymentsConfigured()) return fail('Razorpay is not connected, so refunds can only be made in the Razorpay dashboard.');
+  if (await rateLimited(`refund:${admin.id}`, 10, 15)) return fail('Too many refunds in a short time. Please wait a few minutes.');
+  const amount = Math.round(Number(rupees) * 100);
+  const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id from orders where id = $1', [id]);
+  const o = rows[0];
+  if (!o || !o.razorpay_payment_id || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
+  const left = o.amount_paise - o.refunded_paise;
+  if (!(amount >= 100) || amount > left) return fail(`Enter an amount between ₹ 1 and ₹ ${(left / 100).toLocaleString('en-IN')}.`);
+  let refund;
+  try {
+    refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
+  } catch (e) {
+    console.error('Refund failed', e?.message);
+    return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+  }
+  const done = Number(refund?.amount) || amount;
+  await query(
+    `update orders set refunded_paise = least(amount_paise, refunded_paise + $2),
+            status = case when refunded_paise + $2 >= amount_paise then 'refunded' else 'partially_refunded' end, updated_at = now()
+      where id = $1`, [id, done]);
+  await audit(admin, 'Refunded order', `${o.number} · ₹ ${(done / 100).toLocaleString('en-IN')}`, { refund: String(refund?.id || '').slice(0, 40), reason: oneLine(reason, 200) });
+  return { ok: true, refunded: done };
+}
+
+// People who have paid for an order, grouped by mobile number.
+export async function listCustomers(search = '', offset = 0) {
+  await requireAdmin();
+  const args = [];
+  let where = '';
+  const s = String(search || '').trim().slice(0, 60);
+  if (s) {
+    args.push(`%${s.replace(/[%_\\]/g, '\\$&')}%`);
+    where = "and (customer->>'name' ilike $1 or customer->>'phone' ilike $1 or customer->>'email' ilike $1 or customer->>'city' ilike $1)";
+  }
+  args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    'update orders set fulfilment = coalesce($2, fulfilment), note = $3, updated_at = now() where id = $1 returning number, fulfilment',
-    [id, fulfilment, note]);
-  if (!rows[0]) return fail('Order not found.');
-  await audit(admin, 'Updated order', `${rows[0].number} · ${rows[0].fulfilment}`);
-  return { ok: true };
+    `select customer->>'phone' as phone,
+            (array_agg(customer->>'name' order by created_at desc))[1] as name,
+            (array_agg(customer->>'email' order by created_at desc))[1] as email,
+            (array_agg(customer->>'city' order by created_at desc))[1] as city,
+            (array_agg(customer->>'state' order by created_at desc))[1] as state,
+            count(*)::int as orders, sum(total - refunded_paise / 100)::int as spent, max(paid_at) as last_order
+       from orders where status in ('paid', 'partially_refunded', 'refunded')${realOnly()} ${where}
+      group by customer->>'phone' order by max(paid_at) desc limit 100 offset $${args.length}`, args);
+  return rows;
 }
 
 export async function orderStats() {
   await requireAdmin();
   const { rows } = await query(`select
-      count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship,
+      count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
       count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
-      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())), 0)::int as month_sales
+      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);
+  return rows[0];
+}
+
+// Sales for the dashboard. "Today" is the day in Indian time.
+export async function salesSummary() {
+  await requireAdmin();
+  const { rows } = await query(`with o as (
+      select total - refunded_paise / 100 as net, paid_at from orders
+       where status in ('paid', 'partially_refunded', 'refunded') and paid_at > now() - interval '31 days'${realOnly()}),
+    d as (select (date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata') as start)
+    select
+      coalesce(sum(net) filter (where paid_at >= (select start from d)), 0)::int as today,
+      count(*) filter (where paid_at >= (select start from d))::int as today_orders,
+      coalesce(sum(net) filter (where paid_at > now() - interval '7 days'), 0)::int as week,
+      count(*) filter (where paid_at > now() - interval '7 days')::int as week_orders,
+      coalesce(sum(net) filter (where paid_at > now() - interval '30 days'), 0)::int as month,
+      count(*) filter (where paid_at > now() - interval '30 days')::int as month_orders
+    from o`);
   return rows[0];
 }

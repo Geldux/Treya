@@ -6,6 +6,8 @@ import { useCartLines } from './useCartLines';
 import { inr } from './format';
 import { pic } from '@/lib/image';
 import { whatsappOrderHref } from '@/lib/order';
+import CouponOffers from './CouponOffers';
+import { checkoutOpen } from '@/lib/pricing';
 
 export function CartLines() {
   const { setQty } = useStore();
@@ -19,7 +21,7 @@ export function CartLines() {
         <div className="qty">
           <button aria-label={`Remove one ${p.short || p.name}`} onClick={() => setQty(slug, qty - 1)}><Icon name="minus" size={14} /></button>
           <span aria-live="polite">{qty}</span>
-          <button aria-label={`Add one ${p.short || p.name}`} onClick={() => setQty(slug, qty + 1)}><Icon name="plus" size={14} /></button>
+          <button aria-label={`Add one ${p.short || p.name}`} onClick={() => setQty(slug, qty + 1)} disabled={qty >= Math.min(20, p.max ?? 20)}><Icon name="plus" size={14} /></button>
         </div>
       </div>
       <b>{inr(price * qty)}</b>
@@ -30,8 +32,8 @@ export function CartLines() {
 export default function CartDrawer() {
   const { count, cartOpen, setCartOpen, coupon } = useStore();
   const { settings, payments, paymentsReady } = useSite();
-  const online = paymentsReady && payments?.onlinePayments !== false;
   const { lines, subtotal, discount, total } = useCartLines();
+  const online = checkoutOpen(payments, paymentsReady, lines.map((l) => l.product));
   const close = () => setCartOpen(false);
   return (
     <>
@@ -51,6 +53,7 @@ export default function CartDrawer() {
         </div>
         {lines.length > 0 && (
           <div className="cart-drawer__foot">
+            <CouponOffers limit={1} />
             {discount > 0 && <div className="cart-row"><span>Code discount</span><span>− {inr(discount)}</span></div>}
             <div className="cart-row strong"><span>{discount > 0 ? 'Total' : 'Subtotal'}</span><span>{inr(discount > 0 ? total : subtotal)}</span></div>
             {online && <Link href="/checkout/" className="btn btn-primary btn-block" onClick={close}>{settings.checkoutLabel || 'Checkout'}</Link>}

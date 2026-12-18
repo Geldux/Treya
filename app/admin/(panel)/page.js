@@ -4,17 +4,23 @@ import { query } from '@/lib/server/db';
 import { withDefaults, rowToOffer } from '@/lib/server/content';
 import { offerLive } from '@/lib/pricing';
 import { DOCS } from '@/lib/admin/schemas';
-import { when } from '@/components/admin/format';
+import { when, rupees } from '@/components/admin/format';
+import { salesSummary } from '@/app/admin/actions';
 
 export default async function AdminHome() {
   const admin = await requireAdmin();
-  const [prods, offers, docs, recent, orders] = await Promise.all([
-    query("select status, coalesce((data->>'inStock')::boolean, true) as in_stock from products"),
+  const [prods, offers, docs, recent, orders, sales] = await Promise.all([
+    query(`select status, data->>'name' as name, id,
+        coalesce((data->>'inStock')::boolean, true) and not (coalesce((data->>'trackStock')::boolean, false) and coalesce((data->>'stock')::int, 0) <= 0) as in_stock,
+        case when coalesce((data->>'trackStock')::boolean, false) then coalesce((data->>'stock')::int, 0) end as stock,
+        nullif(data->>'lowStockAt', '')::int as low_at from products`),
     query('select * from offers'),
     query('select key, draft, published, published_at from site_content'),
     query('select at, actor, action, target from audit_log order by id desc limit 8'),
-    query("select count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship from orders").catch(() => ({ rows: [{ to_ship: 0 }] })),
+    query("select count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship from orders").catch(() => ({ rows: [{ to_ship: 0 }] })),
+    salesSummary().catch(() => null),
   ]);
+  const low = prods.rows.filter((r) => r.status === 'live' && r.stock !== null && r.stock > 0 && r.low_at !== null && r.stock <= r.low_at);
   const p = prods.rows;
   const live = p.filter((r) => r.status === 'live').length;
   const hidden = p.filter((r) => r.status === 'hidden').length;
@@ -36,6 +42,21 @@ export default async function AdminHome() {
       {drafts.length > 0 && (
         <div className="a-notice">
           <b>Not published yet:</b> {drafts.map((k, i) => <span key={k}>{i > 0 && ', '}<Link href={`/admin/website/${k}`}>{DOCS[k]?.title || k}</Link></span>)}. Visitors still see the older version.
+        </div>
+      )}
+
+      {low.length > 0 && (
+        <div className="a-notice">
+          <b>Running low:</b> {low.map((r, i) => <span key={r.id}>{i > 0 && ', '}<Link href={`/admin/products/${r.id}`}>{r.name}</Link> ({r.stock} left)</span>)}.
+        </div>
+      )}
+
+      {sales && (
+        <div className="a-tiles">
+          <Link href="/admin/orders" className="a-tile"><b>{rupees(sales.today)}</b><span>Sales today</span><small>{sales.today_orders} {sales.today_orders === 1 ? 'order' : 'orders'}</small></Link>
+          <Link href="/admin/orders" className="a-tile"><b>{rupees(sales.week)}</b><span>Last 7 days</span><small>{sales.week_orders} {sales.week_orders === 1 ? 'order' : 'orders'}</small></Link>
+          <Link href="/admin/orders" className="a-tile"><b>{rupees(sales.month)}</b><span>Last 30 days</span><small>{sales.month_orders ? `${rupees(Math.round(sales.month / sales.month_orders))} average order` : 'No orders yet'}</small></Link>
+          <Link href="/admin/customers" className="a-tile"><b>Customers</b><span>Everyone who has bought</span></Link>
         </div>
       )}
 

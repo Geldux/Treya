@@ -9,7 +9,7 @@ import { priceFor } from '@/lib/pricing';
 import { offerState, offerSummary } from './offerText';
 import { rupees } from './format';
 
-const EMPTY = { name: '', kind: 'percent', value: 10, code: '', minOrder: null, productSlugs: [], badge: '', startsAt: '', endsAt: '', active: true };
+const EMPTY = { name: '', kind: 'percent', value: 10, code: '', minOrder: null, productSlugs: [], badge: '', startsAt: '', endsAt: '', active: true, showCode: true };
 
 export default function OfferEditor({ offer, products }) {
   const router = useRouter();

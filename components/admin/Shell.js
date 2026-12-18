@@ -12,7 +12,9 @@ const NAV = [
   ['/admin/more', 'More', '⋯'],
 ];
 const MORE = [
+  ['/admin/customers', 'Customers'],
   ['/admin/payments', 'Payments'],
+  ['/admin/website/tax', 'GST and invoices'],
   ['/admin/website/announcement', 'Promo line'],
   ['/admin/media', 'Photos'],
   ['/admin/usage', 'Usage and limits'],

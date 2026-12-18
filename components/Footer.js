@@ -1,4 +1,5 @@
 'use client';
+import Link from 'next/link';
 import Icon from './Icons';
 import SmartLink from './SmartLink';
 import { useSite } from './Providers';
@@ -6,7 +7,7 @@ import { contact } from '@/lib/contact';
 import { pic } from '@/lib/image';
 
 export default function Footer() {
-  const { settings, navigation } = useSite();
+  const { settings, navigation, paymentsReady } = useSite();
   const c = contact(settings);
   return (
     <footer className="site-footer">
@@ -27,6 +28,7 @@ export default function Footer() {
             {c.emailHref && <a href={c.emailHref}>{c.email}</a>}
             {c.phoneHref && <a href={c.phoneHref}>{c.phone}</a>}
             {c.whatsappHref && <a href={c.whatsappHref}>WhatsApp</a>}
+            {paymentsReady && <Link href="/order-status/">Find your order</Link>}
           </div>
         </div>
         <div className="footer-bottom">
