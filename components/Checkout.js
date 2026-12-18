@@ -148,7 +148,7 @@ export default function Checkout() {
   return (
     <form className="co" onSubmit={pay}>
       <section className="co-card">
-        <input ref={trap} type="text" name="company_site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="co-hp" defaultValue="" />
+        <input ref={trap} type="text" name="tr_hp_9" tabIndex={-1} autoComplete="off" aria-hidden="true" className="co-hp" defaultValue="" />
         {!editing ? (
           <>
             <div className="co-head"><h2>Deliver to</h2><button type="button" className="link-btn" onClick={() => setEditing(true)}>Change</button></div>
