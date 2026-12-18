@@ -376,7 +376,7 @@ main { display: block; min-height: 50vh; }
 /* Footer */
 .site-footer { background: var(--forest); color: rgba(255,250,238,0.82); padding: 56px 0 calc(28px + env(safe-area-inset-bottom)); margin-top: 48px; overflow: hidden; }
 .footer-brand { display: grid; gap: 14px; justify-items: start; margin-bottom: 36px; }
-.footer-brand img { width: 170px; height: auto; }
+.footer-brand img { width: 170px; height: auto; border-radius: 12px; }
 .footer-brand p { max-width: 42ch; font-size: 14px; }
 .footer-grid { display: grid; gap: 28px 20px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 @media (min-width: 900px) { .footer-grid { grid-template-columns: 1.3fr repeat(4, minmax(0, 1fr)); gap: 32px; } .footer-brand { margin-bottom: 0; } }
