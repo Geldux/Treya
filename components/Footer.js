@@ -7,7 +7,7 @@ import { contact } from '@/lib/contact';
 import { pic } from '@/lib/image';
 
 export default function Footer() {
-  const { settings, navigation, paymentsReady } = useSite();
+  const { settings, navigation, paymentsReady, payments } = useSite();
   const c = contact(settings);
   return (
     <footer className="site-footer">
@@ -28,13 +28,14 @@ export default function Footer() {
             {c.emailHref && <a href={c.emailHref}>{c.email}</a>}
             {c.phoneHref && <a href={c.phoneHref}>{c.phone}</a>}
             {c.whatsappHref && <a href={c.whatsappHref}>WhatsApp</a>}
-            {paymentsReady && <Link href="/order-status/">Find your order</Link>}
+            {(paymentsReady || payments?.cod !== false) && <Link href="/order-status/">Find your order</Link>}
           </div>
         </div>
         <div className="footer-bottom">
           <div>
             {settings.company && <p>{settings.company}</p>}
             <p style={{ marginTop: 6 }}>© {new Date().getFullYear()} {settings.brandName}. All rights reserved.</p>
+            <p className="footer-legal"><Link href="/pages/privacy-policy/">Privacy policy</Link><Link href="/pages/terms-of-service/">Terms of service</Link><Link href="/pages/return-policy/">Return policy</Link></p>
             {settings.disclaimer && <p style={{ marginTop: 6, fontSize: 12, color: 'rgba(255,250,238,0.6)' }}>{settings.disclaimer}</p>}
           </div>
           {c.socials.length > 0 && (

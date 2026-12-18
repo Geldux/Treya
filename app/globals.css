@@ -760,3 +760,7 @@ a, button, [role="button"], input, select, textarea, label { -webkit-tap-highlig
 .announce--scroll:hover .announce__track { animation-play-state: paused; }
 @keyframes announce-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .announce__track { animation: none; flex-wrap: wrap; width: auto; justify-content: center; } .announce__track span[aria-hidden] { display: none; } }
+
+/* Policy links always shown in the footer, as payment providers ask for them. */
+.footer-legal { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 8px; font-size: 13px; }
+.footer-legal a { color: rgba(255,250,238,0.85); text-decoration: underline; text-underline-offset: 3px; }
