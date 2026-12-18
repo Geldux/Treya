@@ -46,7 +46,7 @@ export default async function OrderPage({ searchParams }) {
       {placed && fresh && <ClearCart />}
       {!paid && order.status === 'pending' && <AutoRefresh seconds={4} times={15} />}
       <h1>{placed ? (fresh ? payments.successTitle : `Order ${order.number}`) : order.status === 'pending' ? 'We are confirming your payment' : 'This order was not paid'}</h1>
-      <p>{cod ? (fresh ? payments.codSuccessText : `Cash on delivery: please keep ${inr(order.total)} ready when it arrives.`) : paid ? (fresh ? payments.successText : 'Here is where your order is.') : order.status === 'pending'
+      <p>{cod ? ((fresh && payments.codSuccessText) || `Please keep ${inr(order.total)} ready to pay in cash or UPI when your order arrives.`) : paid ? ((fresh && payments.successText) || 'Here is where your order is.') : order.status === 'pending'
         ? 'This usually takes a few seconds and this page updates by itself. If money left your account, your order is safe and will be confirmed shortly.'
         : 'The payment for this order did not go through. No money was taken, or any amount taken will go back to you automatically. You can place the order again from your cart.'}</p>
 
