@@ -1,6 +1,7 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useStore, useSite } from './Providers';
+import { checkoutOpen } from '@/lib/pricing';
 
 export default function AddToCart({ slug, className = 'btn btn-dark btn-block', children }) {
   const { add, showToast } = useStore();
@@ -17,7 +18,7 @@ export function BuyNow({ slug, className = 'btn btn-primary btn-block' }) {
   const { items, add } = useStore();
   const { products, payments, paymentsReady } = useSite();
   const p = products.find((x) => x.slug === slug);
-  if (!p || p.inStock === false || !paymentsReady || payments?.onlinePayments === false) return null;
+  if (!p || p.inStock === false || !checkoutOpen(payments, paymentsReady, [p])) return null;
   return (
     <button className={className} onClick={() => {
       if (!items.some((i) => i.slug === slug)) add(slug, 1, { open: false });

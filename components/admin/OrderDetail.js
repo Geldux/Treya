@@ -7,7 +7,7 @@ import { rupees, when } from './format';
 import { STATUS, FULFIL } from './OrderList';
 
 const Row = ({ children }) => <div className="a-row" style={{ justifyContent: 'space-between' }}>{children}</div>;
-const METHOD = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later' };
+const METHOD = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', emi: 'EMI', paylater: 'Pay later', cod: 'cash on delivery' };
 
 export default function OrderDetail({ order, testMode, isOwner, paymentsOn, siteUrl }) {
   const router = useRouter();
@@ -26,7 +26,8 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
   const c = order.customer || {};
   const t = order.tax;
   const [label, tone] = STATUS[order.status] || [order.status, ''];
-  const paid = order.status === 'paid' || order.status === 'partially_refunded';
+  const cod = order.status === 'cod';
+  const paid = order.status === 'paid' || order.status === 'partially_refunded' || cod;
   const now = order.fulfilment;
   const first = (c.name || '').split(' ')[0] || 'the customer';
   const address = [c.name, c.address, c.landmark && `Near ${c.landmark}`, `${c.city}, ${c.state} ${c.pincode}`, `Phone ${c.phone}`].filter(Boolean).join('\n');
@@ -60,11 +61,12 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
       : now === 'shipped'
         ? [`Hi ${first}, your order ${order.number} is on its way${courier ? ` with ${courier}` : ''}.`, trackingNumber && `Tracking number: ${trackingNumber}`, trackingUrl && `Track it here: ${trackingUrl}`]
         : [`Hi ${first}, thank you for your order ${order.number}. We are getting it ready.`];
+    if (cod && now !== 'delivered') lines.push(`Please keep ₹ ${Number(order.total).toLocaleString('en-IN')} ready to pay in cash or UPI when it arrives.`);
     if (orderLink) lines.push(`Your order and invoice: ${orderLink}`);
     return `https://wa.me/91${c.phone}?text=${encodeURIComponent(lines.filter(Boolean).join('\n'))}`;
   };
   const dash = `https://dashboard.razorpay.com/app/payments/${order.razorpay_payment_id || ''}`;
-  const steps = [['Paid', order.paid_at], ['Packed', order.packed_at], ['Shipped', order.shipped_at], ['Delivered', order.delivered_at]];
+  const steps = [[order.payment_method === 'cod' ? 'Ordered' : 'Paid', order.payment_method === 'cod' ? order.created_at : order.paid_at], ['Packed', order.packed_at], ['Shipped', order.shipped_at], ['Delivered', order.delivered_at]];
 
   return (
     <div className="a-page">
@@ -106,10 +108,10 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
           {now === 'shipped' && (
             <>
               <b>Next: confirm delivery</b>
-              <small>Shipped{courier ? ` with ${courier}` : ''}{trackingNumber ? `, tracking ${trackingNumber}` : ''}. When the courier shows it delivered, mark it here.</small>
+              <small>Shipped{courier ? ` with ${courier}` : ''}{trackingNumber ? `, tracking ${trackingNumber}` : ''}. When the courier shows it delivered, mark it here.{cod ? ` The courier collects ${rupees(order.total)} in cash; marking it delivered counts it as paid and makes the invoice.` : ''}</small>
               <span className="a-row">
                 {trackingUrl && <a className="a-btn" href={trackingUrl} target="_blank" rel="noopener noreferrer">Track parcel ↗</a>}
-                <button className="a-btn a-btn--primary" disabled={busy} onClick={() => save('delivered', 'Marked as delivered.')}>Mark as delivered</button>
+                <button className="a-btn a-btn--primary" disabled={busy} onClick={() => save('delivered', cod ? 'Marked as delivered and paid. The invoice is ready.' : 'Marked as delivered.')}>{cod ? 'Mark as delivered and paid' : 'Mark as delivered'}</button>
               </span>
             </>
           )}
@@ -147,7 +149,8 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
         <Row><span>Delivery</span><span>{order.shipping ? rupees(order.shipping) : 'Free'}</span></Row>
         {t?.enabled && <Row><span>GST{t.inclusive ? ' (included)' : ''}{t.intra ? ' · CGST + SGST' : ' · IGST'}</span><span>{rupees(order.tax_paise / 100)}</span></Row>}
         <Row><b>Total</b><b>{rupees(order.total)}</b></Row>
-        <small>{order.paid_at ? `Paid ${when(order.paid_at)}${order.payment_method ? ` by ${METHOD[order.payment_method] || order.payment_method}` : ''}` : 'Not paid'}{order.invoice_number ? ` · Invoice ${order.invoice_number}` : ''}</small>
+        {order.prepaid_discount > 0 && <small>Prices include {rupees(order.prepaid_discount)} off for paying online.</small>}
+        <small>{cod ? `Cash on delivery: the courier collects ${rupees(order.total)}.` : ''}{order.paid_at ? `Paid ${when(order.paid_at)}${order.payment_method ? ` by ${METHOD[order.payment_method] || order.payment_method}` : ''}` : 'Not paid'}{order.invoice_number ? ` · Invoice ${order.invoice_number}` : ''}</small>
         {order.refunded_paise > 0 && <small>Refunded {rupees(order.refunded_paise / 100)}</small>}
       </div>
 

@@ -22,6 +22,16 @@ export default function AnnouncementBar({ data }) {
     return () => clearInterval(t);
   }, [msgs.length]);
   if (!msgs.length || closed) return null;
+  // One moving line with every message, when the admin picks it.
+  if (data.scroll) {
+    const style = msgs[0].style || 'forest';
+    const row = (hidden) => msgs.map((x, k) => <span key={`${hidden ? 'b' : 'a'}${k}`} aria-hidden={hidden || undefined}>{x.text}</span>);
+    return (
+      <div className={`announce announce--${style} announce--scroll`} role="region" aria-label="Announcement" style={{ '--announce-time': `${Math.max(16, msgs.length * 9)}s` }}>
+        <div className="announce__track">{row(false)}{row(true)}{msgs.length < 3 && <>{row(true)}{row(true)}</>}</div>
+      </div>
+    );
+  }
   const m = msgs[i % msgs.length];
   return (
     <div className={`announce announce--${m.style || 'forest'}`} role="region" aria-label="Announcement">

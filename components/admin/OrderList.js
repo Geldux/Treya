@@ -4,9 +4,9 @@ import { useEffect, useState } from 'react';
 import { listOrders } from '@/app/admin/actions';
 import { rupees, when } from './format';
 
-export const STATUS = { pending: ['Waiting for payment', ''], paid: ['Paid', 'ok'], failed: ['Payment failed', 'warn'], abandoned: ['Not paid', ''], refunded: ['Refunded', 'warn'], partially_refunded: ['Partly refunded', 'warn'] };
+export const STATUS = { pending: ['Waiting for payment', ''], paid: ['Paid', 'ok'], failed: ['Payment failed', 'warn'], abandoned: ['Not paid', ''], refunded: ['Refunded', 'warn'], partially_refunded: ['Partly refunded', 'warn'], cod: ['Cash on delivery', 'ok'] };
 export const FULFIL = { new: 'New', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
-const TABS = [['to-ship', 'To pack and ship'], ['on-the-way', 'On the way'], ['paid', 'All paid'], ['all', 'Everything']];
+const TABS = [['to-ship', 'To pack and ship'], ['on-the-way', 'On the way'], ['cod', 'Cash on delivery'], ['paid', 'All paid'], ['all', 'Everything']];
 
 export default function OrderList({ initial, stats, search = '' }) {
   const [tab, setTab] = useState(search ? 'all' : 'to-ship');

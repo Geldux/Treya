@@ -13,7 +13,7 @@ import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/c
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
-import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode } from '@/lib/server/payments';
+import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
 const realOnly = () => (testMode() ? '' : ' and not test');
 
 // Every action below checks who is signed in on the server before doing anything.
@@ -542,15 +542,15 @@ export async function listActivity() {
 
 // ---------------------------------------------------------------- orders
 
-const ORDER_STATUSES = ['pending', 'paid', 'failed', 'abandoned', 'refunded', 'partially_refunded'];
+const ORDER_STATUSES = ['pending', 'paid', 'failed', 'abandoned', 'refunded', 'partially_refunded', 'cod'];
 const FULFILMENT = ['new', 'packed', 'shipped', 'delivered', 'cancelled'];
 
 export async function listOrders(filter = 'paid', search = '', offset = 0) {
   await requireAdmin();
   const where = [];
   const args = [];
-  if (filter === 'to-ship') where.push("status = 'paid' and fulfilment in ('new', 'packed')");
-  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded') and fulfilment = 'shipped'");
+  if (filter === 'to-ship') where.push("status in ('paid', 'cod') and fulfilment in ('new', 'packed')");
+  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped'");
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
   if (s) {
@@ -593,16 +593,22 @@ export async function updateOrder(id, changes) {
     } catch { return fail('The tracking link must be a full https:// address from the courier.'); }
   }
   let soldOut = false;
+  let collected = false;
   const out = await tx(async (c) => {
     const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken from orders where id = $1 for update', [id]);
     const o = rows[0];
     if (!o) return null;
-    const paid = o.status === 'paid' || o.status === 'partially_refunded';
+    const paid = o.status === 'paid' || o.status === 'partially_refunded' || o.status === 'cod';
     const next = fulfilment && paid ? fulfilment : o.fulfilment;
     // Cancelling puts the items back on the stock count; undoing a cancel takes them again.
     const restock = next === 'cancelled' && o.fulfilment !== 'cancelled' && o.stock_taken;
     if (restock) await returnStock(c, o);
-    if (next !== 'cancelled' && o.fulfilment === 'cancelled' && !o.stock_taken && o.status === 'paid') soldOut = await takeStock(c, o);
+    if (next !== 'cancelled' && o.fulfilment === 'cancelled' && !o.stock_taken && (o.status === 'paid' || o.status === 'cod')) soldOut = await takeStock(c, o);
+    // Cash on delivery: once delivered, the courier has collected the money, so it counts as paid.
+    if (o.status === 'cod' && next === 'delivered') {
+      await c.query("update orders set status = 'paid', paid_at = coalesce(paid_at, now()) where id = $1", [id]);
+      collected = true;
+    }
     await c.query(
       `update orders set fulfilment = $2, note = $3, courier = $4, tracking_number = $5, tracking_url = $6,
               packed_at = case when $2 in ('packed', 'shipped', 'delivered') then coalesce(packed_at, now()) else packed_at end,
@@ -612,7 +618,8 @@ export async function updateOrder(id, changes) {
     return { number: o.number, fulfilment: next, restocked: restock };
   });
   if (!out) return fail('Order not found.');
-  await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}`);
+  if (collected) await afterPaid(id).catch((e) => console.error('Invoice after cash on delivery failed', e?.message));
+  await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
   if (out.restocked || soldOut) refreshSite();
   return { ok: true, fulfilment: out.fulfilment, restocked: out.restocked };
 }
@@ -672,7 +679,7 @@ export async function listCustomers(search = '', offset = 0) {
 export async function orderStats() {
   await requireAdmin();
   const { rows } = await query(`select
-      count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship,
+      count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
       count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
       coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);

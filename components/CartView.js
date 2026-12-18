@@ -8,6 +8,7 @@ import { inr } from './format';
 import { checkCoupon } from '@/lib/server/public-actions';
 import { whatsappOrderHref } from '@/lib/order';
 import CouponOffers from './CouponOffers';
+import { checkoutOpen } from '@/lib/pricing';
 
 export function CouponBox() {
   const { coupon, setCoupon } = useStore();
@@ -48,8 +49,8 @@ export function CouponBox() {
 export default function CartView() {
   const { clear, coupon } = useStore();
   const { settings, payments, paymentsReady, hasCoupons } = useSite();
-  const online = paymentsReady && payments?.onlinePayments !== false;
   const { lines, subtotal, discount, total } = useCartLines();
+  const online = checkoutOpen(payments, paymentsReady, lines.map((l) => l.product));
   if (!lines.length) return <div style={{ textAlign: 'center', padding: '40px 0', display: 'grid', gap: 14, justifyItems: 'center' }}><p>Your cart is empty.</p><Link href="/collections/all-products/" className="btn btn-dark">Shop products</Link></div>;
   return (
     <div style={{ display: 'grid', gap: 18, maxWidth: 640 }}>

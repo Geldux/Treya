@@ -35,7 +35,7 @@ export default async function PackingSlip({ params }) {
           <p>{c.city}, {c.state}</p>
           <p className="slip-pin">PIN {c.pincode}</p>
           <p>Mobile +91 {c.phone}</p>
-          <p className="slip-order">Order {o.number} · Prepaid, no money to collect</p>
+          <p className="slip-order">Order {o.number} · {o.status === 'cod' ? `Cash on delivery: collect ₹ ${Number(o.total).toLocaleString('en-IN')}` : 'Prepaid, no money to collect'}</p>
           <p className="slip-from">From: {s.brandName}{s.company ? `, ${s.company}` : ''}{s.phone ? ` · ${s.phone}` : ''}</p>
         </section>
         <section>

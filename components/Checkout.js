@@ -6,11 +6,11 @@ import { useSite, useStore } from './Providers';
 import { useCartLines } from './useCartLines';
 import { CartLines } from './CartDrawer';
 import { inr } from './format';
-import { shippingFor } from '@/lib/pricing';
+import { shippingFor, cartTotals, withPrepaid, prepaidSaving, prepaidPercent, onlineOpen, codCheck, codEnabled } from '@/lib/pricing';
 import { orderTax } from '@/lib/tax';
 import { STATE_NAMES } from '@/lib/india';
 import { CouponBox } from './CartView';
-import { startCheckout, confirmPayment, reportPaymentProblem } from '@/lib/server/checkout-actions';
+import { startCheckout, confirmPayment, reportPaymentProblem, placeCodOrder } from '@/lib/server/checkout-actions';
 
 const SAVED = 'treya-checkout-details-v1';
 const EMPTY = { name: '', email: '', phone: '', address: '', landmark: '', city: '', state: '', pincode: '' };
@@ -45,7 +45,9 @@ export default function Checkout() {
   const router = useRouter();
   const { payments, paymentsReady, tax, hasCoupons } = useSite();
   const { items, coupon, clear, setQty } = useStore();
-  const { lines, subtotal, discount, total } = useCartLines();
+  const { lines: listLines } = useCartLines();
+  const online = onlineOpen(payments, paymentsReady);
+  const [method, setMethod] = useState('online');
   const [c, setC] = useState(EMPTY);
   const [editing, setEditing] = useState(true);
   const [busy, setBusy] = useState('');
@@ -58,23 +60,45 @@ export default function Checkout() {
     } catch {}
   }, []);
   const set = (k, v) => setC((x) => ({ ...x, [k]: v }));
-  const online = paymentsReady && payments?.onlinePayments !== false;
   // Load Razorpay's window in the background as soon as checkout opens, so Pay opens it at once.
-  useEffect(() => { if (online && lines.length) loadRazorpay(); }, [online, lines.length]);
-  const shipping = shippingFor(total, payments);
-  const gst = orderTax({
-    lines: lines.map((l) => ({ slug: l.slug, qty: l.qty, price: l.price, gstRate: l.product.gstRate })),
-    discount, discountSlugs: coupon?.productSlugs || [], shipping, tax, buyerState: c.state,
+  useEffect(() => { if (online && listLines.length) loadRazorpay(); }, [online, listLines.length]);
+  // Cash on delivery uses the normal prices; paying online can take a percent off. The
+  // server works out the same totals when the order is placed.
+  const listTotals = cartTotals(listLines, coupon);
+  const taxFor = (ls, t) => orderTax({
+    lines: ls.map((l) => ({ slug: l.slug, qty: l.qty, price: l.price, gstRate: l.product.gstRate })),
+    discount: t.discount, discountSlugs: coupon?.productSlugs || [], shipping: shippingFor(t.total, payments), tax, buyerState: c.state,
   });
+  const codOffered = codEnabled(payments) || listLines.some((l) => l.product.cod === 'yes');
+  const codState = codOffered && listLines.length ? codCheck(payments, taxFor(listLines, listTotals).total, listLines.map((l) => l.product)) : null;
+  const payMethod = !online ? 'cod' : (method === 'cod' && codState?.ok ? 'cod' : 'online');
+  const lines = withPrepaid(listLines, payments, payMethod);
+  const saved = prepaidSaving(lines);
+  const pct = prepaidPercent(payments);
+  const { subtotal, discount, total } = cartTotals(lines, coupon);
+  const shipping = shippingFor(total, payments);
+  const gst = taxFor(lines, { discount, total });
 
   if (!lines.length) return <div className="co-empty"><p>Your cart is empty.</p><Link href="/collections/all-products/" className="btn btn-dark">Shop products</Link></div>;
-  if (!online) return <div className="co-empty"><p>Checkout is not open right now. Please contact us to order.</p><Link href="/cart/" className="btn btn-outline">Back to cart</Link></div>;
+  if (!online && !codState) return <div className="co-empty"><p>Checkout is not open right now. Please contact us to order.</p><Link href="/cart/" className="btn btn-outline">Back to cart</Link></div>;
+  if (!online && !codState.ok) return <div className="co-empty"><p>{codState.reason} Please change your cart or contact us to order.</p><Link href="/cart/" className="btn btn-outline">Back to cart</Link></div>;
 
   const pay = async (e) => {
     e.preventDefault();
     if (!complete(c)) { setEditing(true); setErr('Please check your delivery details.'); return; }
-    setErr(''); setBusy('Preparing your payment…');
+    setErr(''); setBusy(payMethod === 'cod' ? 'Placing your order…' : 'Preparing your payment…');
     try { localStorage.setItem(SAVED, JSON.stringify(c)); } catch {}
+    if (payMethod === 'cod') {
+      if (!codState?.ok) { setBusy(''); setErr(codState?.reason || 'Cash on delivery is not available for this order.'); return; }
+      setBusy('Placing your order…');
+      const r = await placeCodOrder({ items: items.map(({ slug, qty }) => ({ slug, qty })), couponCode: coupon?.code || '', customer: c, company_site: trap.current?.value || '' })
+        .catch(() => ({ error: 'We could not place the order. Please check your connection and try again.' }));
+      if (r.ok) { clear(); router.replace(`/checkout/success/?o=${encodeURIComponent(r.number)}&t=${encodeURIComponent(r.token)}`); return; }
+      setBusy(''); setErr(r.error);
+      if (r.limit) setQty(r.limit.slug, r.limit.max);
+      if (r.errors?.length) setEditing(true);
+      return;
+    }
     const [ready, res] = await Promise.all([
       loadRazorpay(),
       startCheckout({ items: items.map(({ slug, qty }) => ({ slug, qty })), couponCode: coupon?.code || '', customer: c, company_site: trap.current?.value || '' })
@@ -162,21 +186,36 @@ export default function Checkout() {
         <h2>Order summary</h2>
         <div><CartLines /></div>
         {hasCoupons && <CouponBox />}
+        {(online && codState) && (
+          <fieldset className="co-methods">
+            <legend>How would you like to pay?</legend>
+            <label className={`co-method${payMethod === 'online' ? ' is-on' : ''}`}>
+              <input type="radio" name="method" value="online" checked={payMethod === 'online'} onChange={() => setMethod('online')} />
+              <span><b>Pay online{pct ? `, save ${pct}%` : ''}</b><small>UPI, cards, net banking and wallets</small></span>
+            </label>
+            <label className={`co-method${payMethod === 'cod' ? ' is-on' : ''}${!codState.ok ? ' is-off' : ''}`}>
+              <input type="radio" name="method" value="cod" checked={payMethod === 'cod'} disabled={!codState.ok} onChange={() => setMethod('cod')} />
+              <span><b>Cash on delivery</b><small>{codState.ok ? 'Pay in cash or UPI when the parcel arrives' : codState.reason}</small></span>
+            </label>
+          </fieldset>
+        )}
+        {!online && codState?.ok && <p className="note">Cash on delivery: pay in cash or UPI when the parcel arrives.</p>}
         <div className="cart-row"><span>Subtotal</span><span>{inr(subtotal)}</span></div>
+        {saved > 0 && <div className="cart-row co-save"><span>Online payment discount ({pct}%)</span><span>− {inr(saved)}</span></div>}
         {discount > 0 && <div className="cart-row"><span>Code {coupon?.code}</span><span>− {inr(discount)}</span></div>}
         <div className="cart-row"><span>Delivery</span><span>{shipping ? inr(shipping) : 'Free'}</span></div>
         {gst.enabled && !gst.inclusive && <div className="cart-row"><span>GST</span><span>{inr(Math.round(gst.taxTotal) / 100)}</span></div>}
         <div className="cart-row strong" style={{ fontSize: 18 }}><span>Total</span><span>{inr(toPay)}</span></div>
         {gst.enabled && gst.inclusive && gst.taxTotal > 0 && <p className="note co-taxnote">Includes {inr(Math.round(gst.taxTotal) / 100)} GST</p>}
         {err && <p className="co-error" role="alert">{err}</p>}
-        <button className="btn btn-primary btn-block co-pay" disabled={!!busy}>{busy || `${payments.payButtonLabel || 'Pay securely'} ${inr(toPay)}`}</button>
-        <p className="co-secure">UPI, cards, net banking and wallets through Razorpay. Your card and UPI details never reach this site.</p>
+        <button className="btn btn-primary btn-block co-pay" disabled={!!busy}>{busy || (payMethod === 'cod' ? `Place order, pay ${inr(toPay)} on delivery` : `${payments.payButtonLabel || 'Pay securely'} ${inr(toPay)}`)}</button>
+        {payMethod === 'online' && <p className="co-secure">UPI, cards, net banking and wallets through Razorpay. Your card and UPI details never reach this site.</p>}
         {payments.checkoutNote && <p className="note">{payments.checkoutNote}</p>}
         <Link href="/cart/" className="link-btn">Edit cart</Link>
       </aside>
       <div className="co-paybar">
-        <div><span className="note">Total</span><b>{inr(toPay)}</b>{discount > 0 && <span className="co-paybar__save">You save {inr(discount)}</span>}</div>
-        <button className="btn btn-primary" disabled={!!busy}>{busy ? 'Please wait' : (payments.payButtonLabel || 'Pay securely')}</button>
+        <div><span className="note">{payMethod === 'cod' ? 'Pay on delivery' : 'Total'}</span><b>{inr(toPay)}</b>{discount + saved > 0 && <span className="co-paybar__save">You save {inr(discount + saved)}</span>}</div>
+        <button className="btn btn-primary" disabled={!!busy}>{busy ? 'Please wait' : (payMethod === 'cod' ? 'Place order' : (payments.payButtonLabel || 'Pay securely'))}</button>
       </div>
     </form>
   );

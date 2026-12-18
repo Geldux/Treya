@@ -17,7 +17,7 @@ export default async function AdminHome() {
     query('select * from offers'),
     query('select key, draft, published, published_at from site_content'),
     query('select at, actor, action, target from audit_log order by id desc limit 8'),
-    query("select count(*) filter (where status = 'paid' and fulfilment in ('new', 'packed'))::int as to_ship from orders").catch(() => ({ rows: [{ to_ship: 0 }] })),
+    query("select count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship from orders").catch(() => ({ rows: [{ to_ship: 0 }] })),
     salesSummary().catch(() => null),
   ]);
   const low = prods.rows.filter((r) => r.status === 'live' && r.stock !== null && r.stock > 0 && r.low_at !== null && r.stock <= r.low_at);

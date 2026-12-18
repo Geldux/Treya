@@ -12,7 +12,7 @@ const cell = (v) => {
 export async function GET(request) {
   await requireAdmin();
   const status = new URL(request.url).searchParams.get('status') || 'paid';
-  const where = status === 'to-ship' ? "where status = 'paid' and fulfilment in ('new', 'packed')" : status === 'all' ? '' : "where status in ('paid', 'partially_refunded', 'refunded')";
+  const where = status === 'to-ship' ? "where status in ('paid', 'cod') and fulfilment in ('new', 'packed')" : status === 'all' ? '' : "where status in ('paid', 'partially_refunded', 'refunded', 'cod')";
   const { rows } = await query(`select * from orders ${where} order by created_at desc limit 5000`);
   const head = ['Order', 'Placed', 'Paid', 'Status', 'Progress', 'Name', 'Phone', 'Email', 'Address', 'Landmark', 'City', 'State', 'PIN', 'Items', 'Subtotal', 'Discount', 'Code', 'Delivery', 'GST', 'Total', 'Refunded', 'Invoice', 'Courier', 'Tracking', 'Razorpay payment', 'Notes'];
   const lines = rows.map((o) => [o.number, o.created_at?.toISOString(), o.paid_at?.toISOString() || '', o.status, o.fulfilment, o.customer.name, o.customer.phone, o.customer.email, o.customer.address, o.customer.landmark, o.customer.city, o.customer.state, o.customer.pincode,

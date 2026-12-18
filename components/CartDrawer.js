@@ -7,6 +7,7 @@ import { inr } from './format';
 import { pic } from '@/lib/image';
 import { whatsappOrderHref } from '@/lib/order';
 import CouponOffers from './CouponOffers';
+import { checkoutOpen } from '@/lib/pricing';
 
 export function CartLines() {
   const { setQty } = useStore();
@@ -31,8 +32,8 @@ export function CartLines() {
 export default function CartDrawer() {
   const { count, cartOpen, setCartOpen, coupon } = useStore();
   const { settings, payments, paymentsReady } = useSite();
-  const online = paymentsReady && payments?.onlinePayments !== false;
   const { lines, subtotal, discount, total } = useCartLines();
+  const online = checkoutOpen(payments, paymentsReady, lines.map((l) => l.product));
   const close = () => setCartOpen(false);
   return (
     <>
