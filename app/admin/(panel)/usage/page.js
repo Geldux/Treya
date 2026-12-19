@@ -1,9 +1,11 @@
 import { requireAdmin } from '@/lib/server/auth';
 import { usageStats } from '@/app/admin/actions';
+import { ON_CLOUDFLARE } from '@/lib/server/hosting';
 
 // Free plan sizes this site runs on. If the plans change, update these numbers.
 const DB_LIMIT = 1024 ** 3; // Neon free plan: 1 GB per project
-const PHOTO_LIMIT = 1024 ** 3; // Vercel Blob on the free plan: 1 GB
+// Photo storage on the free plan: Cloudflare R2 10 GB, Vercel Blob 1 GB.
+const PHOTO_LIMIT = ON_CLOUDFLARE ? 10 * 1024 ** 3 : 1024 ** 3;
 
 const mb = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 ** 2).toFixed(1)} MB`);
 

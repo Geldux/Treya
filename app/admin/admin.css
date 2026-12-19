@@ -218,6 +218,8 @@
 
 /* Hidden from people; only form-filling bots fill it in. */
 .a-hp { position: absolute !important; left: -10000px !important; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.a-turnstile:empty { display: none; }
+.a-turnstile { min-height: 0; }
 
 /* Usage page */
 .a-meter { height: 10px; border-radius: 99px; background: rgba(0, 0, 0, 0.08); overflow: hidden; }

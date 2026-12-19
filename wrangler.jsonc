@@ -1,0 +1,53 @@
+// Cloudflare Workers settings for the Treya shop (used by `npm run cf:deploy`).
+// Secrets (database address, Razorpay keys, setup code, Turnstile secret) are not kept here:
+// they are added in the Cloudflare dashboard or with `wrangler secret put`.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "treya",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": true },
+  "vars": {
+    "HOSTING": "cloudflare"
+  },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "treya" }],
+  // Resized photos (/_next/image) use Cloudflare Images.
+  "images": { "binding": "IMAGES" },
+  "r2_buckets": [
+    // Saved copies of shop pages, so most visits never wait on the database.
+    { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "treya-cache" },
+    // Photos uploaded in the admin. This bucket has a public address (NEXT_PUBLIC_MEDIA_URL).
+    { "binding": "MEDIA_BUCKET", "bucket_name": "treya-media" }
+  ],
+  // Which saved pages need refreshing after an edit in the admin.
+  "d1_databases": [
+    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "treya-cache-tags", "database_id": "00000000-0000-0000-0000-000000000000" }
+  ],
+  // Refreshes saved pages in the background once an hour.
+  "durable_objects": {
+    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  "env": {
+    // A test copy at treya-test.<account>.workers.dev: same database, cash orders marked as
+    // tests, hidden from search engines. Deploy with `npm run cf:deploy:test`.
+    "test": {
+      "name": "treya-test",
+      "vars": { "HOSTING": "cloudflare", "TEST_ORDERS": "1", "SITE_NOINDEX": "1" },
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "treya-test" }],
+      "images": { "binding": "IMAGES" },
+      "r2_buckets": [
+        { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "treya-cache-test" },
+        { "binding": "MEDIA_BUCKET", "bucket_name": "treya-media" }
+      ],
+      "d1_databases": [
+        { "binding": "NEXT_TAG_CACHE_D1", "database_name": "treya-cache-tags-test", "database_id": "00000000-0000-0000-0000-000000000000" }
+      ],
+      "durable_objects": {
+        "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+      }
+    }
+  }
+}
