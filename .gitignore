@@ -3,3 +3,6 @@ node_modules
 out
 .DS_Store
 *.log
+.open-next
+.wrangler
+.dev.vars

@@ -1,6 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { loginAction, loginCodeAction } from '@/app/admin/actions';
+import Turnstile from './Turnstile';
 
 export default function LoginForm() {
   const [state, action, pending] = useActionState(loginAction, null);
@@ -16,6 +17,7 @@ export default function LoginForm() {
             <input type="text" name="tr_hp_9" tabIndex={-1} autoComplete="off" aria-hidden="true" className="a-hp" defaultValue="" />
             <label className="a-field"><span>Email</span><input name="email" type="email" autoComplete="username" required autoCapitalize="none" /></label>
             <label className="a-field"><span>Password</span><input name="password" type="password" autoComplete="current-password" required /></label>
+            <Turnstile resetKey={state} />
             {state?.error && <p className="a-error" role="alert">{state.error}</p>}
             <button className="a-btn a-btn--primary a-btn--block" disabled={pending}>{pending ? 'Signing in…' : 'Sign in'}</button>
             <p className="a-help">Forgot your password? Ask the owner to set a new one for you in Team.</p>
