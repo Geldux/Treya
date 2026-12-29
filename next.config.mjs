@@ -5,6 +5,11 @@ const dev = process.env.NODE_ENV !== 'production';
 // Preview links on Vercel show the Vercel toolbar; the live site does not need it.
 const toolbar = process.env.VERCEL_ENV === 'preview' ? ' https://vercel.live https://*.vercel.live' : '';
 const blob = 'https://*.public.blob.vercel-storage.com';
+// Built for a plain Node.js server (npm run build:node sets BUILD_STANDALONE=1).
+const nodeServer = process.env.BUILD_STANDALONE === '1';
+const siteHost = (() => { try { return new URL(process.env.NEXT_PUBLIC_SITE_URL || '').hostname.replace(/^www\./, ''); } catch { return ''; } })();
+// Turnstile, the admin sign in bot check off Vercel, loads from Cloudflare when its key is set.
+const turnstile = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ? ' https://challenges.cloudflare.com' : '';
 // Razorpay's checkout window (loaded only on the checkout page) and its payment pages.
 const rzp = 'https://checkout.razorpay.com';
 const rzpAll = 'https://*.razorpay.com';
@@ -12,19 +17,19 @@ const rzpAll = 'https://*.razorpay.com';
 // Only this site may run code, load styles, fonts and photos, or receive form posts.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} ${rzp}${toolbar}`,
+  `script-src 'self' 'unsafe-inline'${dev ? " 'unsafe-eval'" : ''} ${rzp}${toolbar}${turnstile}`,
   `style-src 'self' 'unsafe-inline'${toolbar}`,
   `img-src 'self' data: blob: ${blob} ${rzpAll}${toolbar} https://vercel.com`,
   `font-src 'self' data:${toolbar}`,
-  `connect-src 'self' ${rzpAll}${toolbar}${toolbar ? ' wss://ws-us3.pusher.com' : ''}`,
-  `frame-src 'self' ${rzpAll}${toolbar}`,
+  `connect-src 'self' ${rzpAll}${toolbar}${toolbar ? ' wss://ws-us3.pusher.com' : ''}${turnstile}`,
+  `frame-src 'self' ${rzpAll}${toolbar}${turnstile}`,
   "frame-ancestors 'self'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
   "manifest-src 'self'",
   "worker-src 'self' blob:",
-  ...(process.env.VERCEL ? ['upgrade-insecure-requests'] : []),
+  ...(process.env.VERCEL || nodeServer ? ['upgrade-insecure-requests'] : []),
 ].join('; ');
 
 const security = [
@@ -40,6 +45,9 @@ const security = [
 ];
 
 const nextConfig = {
+  // On a plain Node.js server the build is a self-contained folder (.next/standalone) that is
+  // copied to the host and started with `node server.js`.
+  ...(nodeServer ? { output: 'standalone' } : {}),
   trailingSlash: true,
   poweredByHeader: false,
   reactStrictMode: true,
@@ -54,14 +62,18 @@ const nextConfig = {
     minimumCacheTTL: 2678400,
     remotePatterns: [{ protocol: 'https', hostname: '*.public.blob.vercel-storage.com', pathname: '/treya-media/**' }],
   },
-  experimental: { serverActions: { bodySizeLimit: '4mb' } },
+  // Forms post only from the site's own address. Behind a host's proxy the address the server
+  // sees can differ from the public one, so the public address is allowed by name as well.
+  experimental: { serverActions: { bodySizeLimit: '4mb', ...(siteHost ? { allowedOrigins: [siteHost, `www.${siteHost}`] } : {}) } },
   async headers() {
     return [
       { source: '/:path*', headers: security },
       { source: '/images/:path*', headers: [{ key: 'Cache-Control', value: 'public, max-age=2592000, stale-while-revalidate=86400' }] },
       { source: '/admin/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }, { key: 'Cache-Control', value: 'no-store' }] },
+      { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'no-store' }] },
     ];
   },
 };
 
-export default withBotId(nextConfig);
+// Vercel's bot check is only wired in on Vercel; elsewhere Turnstile is used when its keys are set.
+export default process.env.VERCEL ? withBotId(nextConfig) : nextConfig;

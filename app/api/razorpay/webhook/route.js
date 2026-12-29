@@ -25,7 +25,7 @@ export async function POST(request) {
 
   try {
     const payment = body?.payload?.payment?.entity;
-    if ((event === 'payment.captured' || event === 'order.paid') && payment?.order_id) {
+    if ((event === 'payment.captured' || event === 'order.paid') && payment?.order_id && payment.currency === 'INR') {
       const paid = await markPaid(payment.order_id, payment);
       if (!paid) {
         const { rows } = await query('select number, status, amount_paise from orders where razorpay_order_id = $1', [payment.order_id]);

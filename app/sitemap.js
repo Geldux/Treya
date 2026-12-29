@@ -12,9 +12,10 @@ export default async function sitemap() {
     page('/collections/all-products/', 0.9, 'daily'),
     page('/hair-test/', 0.9),
     page('/pages/faq/', 0.5, 'monthly'),
+    page('/contact/', 0.4, 'monthly'),
     page('/blogs/all/', 0.5),
     ...site.products.map((p) => page(`/products/${p.slug}/`, 0.8, 'daily')),
-    ...site.pages.list.filter((p) => p.slug !== 'faq').map((p) => page(`/pages/${p.slug}/`, 0.3, 'monthly')),
+    ...site.pages.list.filter((p) => p.slug !== 'faq' && !p.isDraft).map((p) => page(`/pages/${p.slug}/`, 0.3, 'monthly')),
     ...site.blog.posts.map((p) => page(`/blogs/all/${p.slug}/`, 0.5, 'monthly')),
   ];
 }

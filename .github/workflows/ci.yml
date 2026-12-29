@@ -1,0 +1,44 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: treya
+          POSTGRES_PASSWORD: treya
+          POSTGRES_DB: treya
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U treya" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build as on Vercel
+        run: npm run build
+      - name: Build for a Node.js server
+        run: npm run build:node
+      - name: Start the server and check the main pages (no database)
+        run: npm run smoke
+      - name: Start the server and check the main pages (with a database)
+        run: npm run smoke
+        env:
+          DATABASE_URL_UNPOOLED: postgresql://treya:treya@127.0.0.1:5432/treya
+      - name: Known security problems in packages (report only)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true

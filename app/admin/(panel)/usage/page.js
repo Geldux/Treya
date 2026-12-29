@@ -3,7 +3,9 @@ import { usageStats } from '@/app/admin/actions';
 
 // Free plan sizes this site runs on. If the plans change, update these numbers.
 const DB_LIMIT = 1024 ** 3; // Neon free plan: 1 GB per project
-const PHOTO_LIMIT = 1024 ** 3; // Vercel Blob on the free plan: 1 GB
+// Photo space: on our own server, the space set aside for uploads (PHOTO_STORAGE_GB, default 10);
+// on Vercel, Blob's free 1 GB.
+const PHOTO_LIMIT = process.env.UPLOAD_DIR ? (Number(process.env.PHOTO_STORAGE_GB) || 10) * 1024 ** 3 : 1024 ** 3;
 
 const mb = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(2)} GB` : `${Math.max(0.1, b / 1024 ** 2).toFixed(1)} MB`);
 

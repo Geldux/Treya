@@ -1,0 +1,50 @@
+name: Build for the Node.js host
+
+# Builds the site here (so the host never has to) and puts the ready-to-run result on the
+# `production-build` branch. The host's GitHub deploy is pointed at that branch and only has
+# to start `node app.js`. Runs only when started by hand (Actions, this workflow, Run).
+#
+# Needs, in the repository's settings (Secrets and variables, Actions):
+#   secret   DATABASE_URL_UNPOOLED   so pages are built with the live content
+#   variable NEXT_PUBLIC_SITE_URL    for example https://treya.store
+#   variable NEXT_PUBLIC_TURNSTILE_SITE_KEY  (optional)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: production-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build:node
+        env:
+          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
+          NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+          NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
+      - run: npm run smoke
+      - name: Publish to the production-build branch
+        run: |
+          cd deploy
+          rm -rf .next/cache
+          git init -q -b production-build
+          git config user.name "${GITHUB_ACTOR}"
+          git config user.email "${GITHUB_ACTOR}@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Build of ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" production-build
