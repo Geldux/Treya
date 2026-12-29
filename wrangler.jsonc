@@ -21,18 +21,19 @@
     // Photos uploaded in the admin. This bucket has a public address (NEXT_PUBLIC_MEDIA_URL).
     { "binding": "MEDIA_BUCKET", "bucket_name": "treya-media" }
   ],
-  // Which saved pages need refreshing after an edit in the admin.
-  "d1_databases": [
-    { "binding": "NEXT_TAG_CACHE_D1", "database_name": "treya-cache-tags", "database_id": "00000000-0000-0000-0000-000000000000" }
-  ],
-  // Refreshes saved pages in the background once an hour.
+  // Refreshes saved pages in the background once an hour (queue), and right after an edit
+  // in the admin (tag cache). Both are created on deploy; nothing to set up.
   "durable_objects": {
-    "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+    "bindings": [
+      { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+      { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler"] }],
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["DOQueueHandler", "DOShardedTagCache"] }],
   "env": {
-    // A test copy at treya-test.<account>.workers.dev: same database, cash orders marked as
-    // tests, hidden from search engines. Deploy with `npm run cf:deploy:test`.
+    // A test copy at treya-test.<account>.workers.dev, hidden from search engines. Give it
+    // its own database (a Neon branch) so test orders never reach the live shop; cash
+    // orders placed here are marked as tests either way. Deploy with `npm run cf:deploy:test`.
     "test": {
       "name": "treya-test",
       "vars": { "HOSTING": "cloudflare", "TEST_ORDERS": "1", "SITE_NOINDEX": "1" },
@@ -42,11 +43,11 @@
         { "binding": "NEXT_INC_CACHE_R2_BUCKET", "bucket_name": "treya-cache-test" },
         { "binding": "MEDIA_BUCKET", "bucket_name": "treya-media" }
       ],
-      "d1_databases": [
-        { "binding": "NEXT_TAG_CACHE_D1", "database_name": "treya-cache-tags-test", "database_id": "00000000-0000-0000-0000-000000000000" }
-      ],
       "durable_objects": {
-        "bindings": [{ "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" }]
+        "bindings": [
+          { "name": "NEXT_CACHE_DO_QUEUE", "class_name": "DOQueueHandler" },
+          { "name": "NEXT_TAG_CACHE_DO_SHARDED", "class_name": "DOShardedTagCache" }
+        ]
       }
     }
   }

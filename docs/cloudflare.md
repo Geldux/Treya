@@ -9,8 +9,8 @@ in `wrangler.jsonc`). Nothing changes on the Vercel site until the domain is poi
 | Part | On Vercel | On Cloudflare |
 | --- | --- | --- |
 | Site and admin | Vercel Functions | Workers, through OpenNext (`@opennextjs/cloudflare`) |
-| Saved shop pages | Vercel cache | R2 bucket `treya-cache`, refreshed hourly (Durable Object queue) and after each admin edit (D1 `treya-cache-tags`) |
-| Database | Neon | Neon, unchanged (one small connection pool per request) |
+| Saved shop pages | Vercel cache | R2 bucket `treya-cache`, refreshed hourly and after each admin edit (two Durable Objects, created on deploy) |
+| Database | Neon | Neon, unchanged (one small connection pool per request). The test copy uses its own Neon branch |
 | Uploaded photos | Vercel Blob | R2 bucket `treya-media` with a public address (`NEXT_PUBLIC_MEDIA_URL`). Photos already in Blob keep working from their Blob address |
 | Photo resizing | Vercel image service | Cloudflare Images (`IMAGES` binding) |
 | Admin sign in bot check | Vercel BotID | Cloudflare Turnstile |
@@ -50,25 +50,54 @@ npm run cf:deploy:test    # deploy the test copy (treya-test)
 npm run cf:deploy         # deploy the live copy (treya)
 ```
 
-Deploying needs `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the environment. The token
-needs only: Account, Workers Scripts, Edit; Account, Workers R2 Storage, Edit; Account, D1, Edit;
-Account, Account Settings, Read; and for the custom domain later, Zone, Workers Routes, Edit on
-that one domain.
+## Setting up the test copy (works from a phone browser)
 
-One-time setup before the first deploy (after R2 is switched on in the dashboard):
+Everything below is done at dash.cloudflare.com and console.neon.tech. Nothing here touches the
+live site on Vercel.
+
+1. **Cloudflare account.** Sign up for the free plan.
+2. **Photo and page storage (R2).** Storage and databases, R2. Switch R2 on (it asks for a card;
+   nothing is charged within the free amounts). Create three buckets, location Automatic:
+   `treya-cache`, `treya-cache-test`, `treya-media`. On `treya-media`, open Settings, Public
+   access, and allow the r2.dev address. Copy that address: it is `NEXT_PUBLIC_MEDIA_URL` for now.
+3. **Test database.** In Neon, open the Treya project, Branches, New branch, name it
+   `cloudflare-test`, from `main`. It starts as a copy of the live data and is kept apart from it.
+   Open Connect on that branch, turn pooling off, and copy the address. It goes into the Worker
+   as a secret in step 6, never into chat.
+4. **Bot check (Turnstile).** Turnstile, Add widget, name `Treya admin`, mode Managed. Add the
+   hostname after step 5 shows it (`treya-test.<your-name>.workers.dev`). Keep the site key and
+   the secret key.
+5. **Connect the code.** Workers and Pages, Create, Import a repository, connect GitHub, choose
+   `Geldux/Treya`. Settings:
+   - Project name: `treya-test` (must match, the test copy deploys under this name)
+   - Production branch: `cloudflare`
+   - Build command: `npm run cf:build`
+   - Deploy command: `npx opennextjs-cloudflare deploy --env test`
+   - Build variables: `SITE_NOINDEX` = `1`, `NEXT_PUBLIC_MEDIA_URL` = the r2.dev address,
+     `NEXT_PUBLIC_TURNSTILE_SITE_KEY` = the site key, `NEXT_PUBLIC_SITE_URL` = the workers.dev
+     address (add it after the first build shows it, then build again)
+6. **Secrets.** Worker `treya-test`, Settings, Variables and secrets, add as type Secret:
+   `DATABASE_URL_UNPOOLED` (the Neon branch address) and `TURNSTILE_SECRET_KEY`. Optional:
+   Razorpay test keys. Then Deployments, Retry the last build.
+
+On the free plan the admin sign in will most likely be stopped by the 10 ms computing limit
+(the password check takes about 87 ms on purpose, to slow down guessing). The shop pages and cash
+orders work. The $5 Workers plan removes the limit.
+
+## Setting up the live copy
+
+Same as above with: project name `treya`, deploy command `npx opennextjs-cloudflare deploy`,
+no `SITE_NOINDEX`, `NEXT_PUBLIC_SITE_URL` = `https://yourdomain.in`, the main Neon branch's
+unpooled address, and production branch `main` once PR 11 is merged.
+
+## From a computer instead
 
 ```bash
-npx wrangler r2 bucket create treya-cache
-npx wrangler r2 bucket create treya-media
-npx wrangler d1 create treya-cache-tags        # put the id it prints into wrangler.jsonc
-# test copy
-npx wrangler r2 bucket create treya-cache-test
-npx wrangler d1 create treya-cache-tags-test   # id into the "test" section
+npm run cf:deploy:test    # needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID
 ```
 
-Then give the `treya-media` bucket a public address: R2, treya-media, Settings, Custom Domains,
-`media.yourdomain.in` (needs the domain on Cloudflare). Until then the test copy can use the
-bucket's r2.dev address, which is fine for testing but rate limited.
+The token needs only: Account, Workers Scripts, Edit; Account, Workers R2 Storage, Edit;
+Account, Account Settings, Read; and for the domain later, Zone, Workers Routes, Edit on that domain.
 
 ## Photos already uploaded
 

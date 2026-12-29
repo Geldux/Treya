@@ -46,6 +46,7 @@ export default async function SiteLayout({ children }) {
   const shared = {
     settings: site.settings,
     navigation: site.navigation,
+    legalLinks: site.legalLinks || [],
     products: site.products.map(cardProduct),
     payments: site.payments,
     tax: { enabled: Boolean(site.tax?.enabled), pricesIncludeTax: site.tax?.pricesIncludeTax !== false, defaultRate: site.tax?.defaultRate, shippingRate: site.tax?.shippingRate, state: site.tax?.state || '' },

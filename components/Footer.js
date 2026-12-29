@@ -7,7 +7,7 @@ import { contact } from '@/lib/contact';
 import { pic } from '@/lib/image';
 
 export default function Footer() {
-  const { settings, navigation, paymentsReady, payments } = useSite();
+  const { settings, navigation, legalLinks = [], paymentsReady, payments } = useSite();
   const c = contact(settings);
   return (
     <footer className="site-footer">
@@ -26,6 +26,7 @@ export default function Footer() {
           <div className="footer-col">
             <h2 className="footer-col__title">Contact</h2>
             {c.emailHref && <a href={c.emailHref}>{c.email}</a>}
+            <Link href="/contact/">Contact us</Link>
             {c.phoneHref && <a href={c.phoneHref}>{c.phone}</a>}
             {c.whatsappHref && <a href={c.whatsappHref}>WhatsApp</a>}
             {(paymentsReady || payments?.cod !== false) && <Link href="/order-status/">Find your order</Link>}
@@ -35,7 +36,7 @@ export default function Footer() {
           <div>
             {settings.company && <p>{settings.company}</p>}
             <p style={{ marginTop: 6 }}>© {new Date().getFullYear()} {settings.brandName}. All rights reserved.</p>
-            <p className="footer-legal"><Link href="/pages/privacy-policy/">Privacy policy</Link><Link href="/pages/terms-of-service/">Terms of service</Link><Link href="/pages/return-policy/">Return policy</Link></p>
+            {legalLinks.length > 0 && <p className="footer-legal">{legalLinks.map((l) => <Link key={l.link} href={l.link}>{l.label}</Link>)}</p>}
             {settings.disclaimer && <p style={{ marginTop: 6, fontSize: 12, color: 'rgba(255,250,238,0.6)' }}>{settings.disclaimer}</p>}
           </div>
           {c.socials.length > 0 && (
