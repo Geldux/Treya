@@ -112,3 +112,18 @@ The build/test workflow is intended for Linux/Node 22 with disposable Postgres; 
 proxy topology, existing-media migration, KYC, client details, and full browser/payment acceptance
 remain launch gates. Do not merge PR 11's Cloudflare runtime. Review coupon LOVE, placeholder
 company details and the badge with the client; no commercial settings are changed here.
+
+### Plan audit: remaining requirements
+- Implemented existing operational features: product records/images, stock, prices and offers,
+  coupons, customer grouping, orders, COD, shipping, invoices, owner-only refunds, staff roles,
+  owner-managed password resets, content and sales. Guest checkout is intentional currently.
+- Scope decisions still needed: customer registration/login, multi-variant products and category
+  management, and a support ticket inbox are not implemented as independent modules. Confirm with
+  client before changing the existing catalogue or collecting extra customer credentials.
+- Operational setup still required: encrypted scheduled backups and restore, uptime/error alerts,
+  webhook failure alert email, actual quota/proxy configuration, WAF/CAPTCHA decision, branch
+  protection and hosting load test. CI's disposable database is not the production backup or a
+  proof of real provider settlement.
+- The initial branch CI completed 8/8 tests (including PostgreSQL contention), Node 22 build,
+  standalone start/health, contact/home and image requests, and unsigned webhook rejection.
+  Build peak RSS reported by time: 743116 KiB; this is not a hosting capacity benchmark.

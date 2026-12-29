@@ -290,7 +290,7 @@ export async function deleteProduct(id) {
 
 export async function listOffers() {
   await requireAdmin();
-  const { rows } = await query(`select o.*, (select count(*)::int from orders where coupon_code = o.code and status in ('paid', 'partially_refunded')) as uses
+  const { rows } = await query(`select o.*, (select count(*)::int from orders where coupon_code = o.code and not test and status in ('paid', 'partially_refunded', 'cod')) as uses
                                    from offers o order by created_at desc`);
   return rows.map(rowToOffer);
 }
@@ -359,13 +359,13 @@ export async function usageStats() {
   const [p, o, m, t, d] = await Promise.all([
     query("select count(*) filter (where status = 'live')::int as live, count(*) filter (where status = 'hidden')::int as hidden, count(*) filter (where status = 'archived')::int as archived from products"),
     query('select count(*)::int as n, count(*) filter (where code is not null)::int as codes from offers'),
-    query('select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes from media'),
+    query('select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes, coalesce(sum(size) filter (where url like '/media/%'),0)::bigint as local_bytes, coalesce(sum(size) filter (where url not like '/media/%'),0)::bigint as legacy_bytes from media'),
     query('select count(*)::int as n from admins where not disabled'),
     query('select pg_database_size(current_database())::bigint as bytes'),
   ]);
   return {
     products: p.rows[0], offers: o.rows[0], team: t.rows[0].n,
-    photos: { count: m.rows[0].n, bytes: Number(m.rows[0].bytes) },
+    photos: { count: m.rows[0].n, bytes: Number(m.rows[0].bytes), localBytes: Number(m.rows[0].local_bytes), legacyBytes: Number(m.rows[0].legacy_bytes) },
     databaseBytes: Number(d.rows[0].bytes),
   };
 }
