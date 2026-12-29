@@ -43,7 +43,7 @@ jobs:
       - name: Start standalone and check health
         run: |
           cd .next/standalone
-          DATABASE_URL="$TEST_DATABASE_URL" TREYA_STANDALONE=1 TREYA_MEDIA_DIR="$RUNNER_TEMP/treya-media" TREYA_TEST_ORDERS=1 HOSTNAME=127.0.0.1 PORT=3100 node server.js > "$RUNNER_TEMP/treya.log" 2>&1 &
+          DATABASE_URL="$TEST_DATABASE_URL" TREYA_STANDALONE=1 TREYA_MEDIA_DIR="$RUNNER_TEMP/treya-media" TREYA_TEST_ORDERS=1 RAZORPAY_KEY_ID=rzp_test_CITest RAZORPAY_KEY_SECRET=treya_ci_key_only RAZORPAY_WEBHOOK_SECRET=treya_ci_webhook_only RAZORPAY_API_URL=http://127.0.0.1:3101 HOSTNAME=127.0.0.1 PORT=3100 node server.js > "$RUNNER_TEMP/treya.log" 2>&1 &
           pid=$!
           trap 'kill "$pid" || true; cat "$RUNNER_TEMP/treya.log"' EXIT
           for i in $(seq 1 40); do
@@ -55,6 +55,8 @@ jobs:
           curl --fail --silent http://127.0.0.1:3100/contact/ > /dev/null
           curl --fail --silent http://127.0.0.1:3100/images/treya-logo.webp > /dev/null
           test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:3100/api/razorpay/webhook/ -d '{}')" = 401
+          cd ../..
+          node scripts/smoke-payments.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: treya-node-linux-x64
