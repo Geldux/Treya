@@ -53,7 +53,7 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
     const r = await refundOrder(order.id, amt, refundReason).catch(() => ({ ok: false, error: 'Could not reach the server. Check your connection, then look in Razorpay before trying again.' }));
     setBusy(false);
     setRefundMsg(r.ok ? { text: `Refund of ${rupees(r.refunded / 100)} sent to Razorpay. It usually reaches the customer in 5 to 7 working days.` } : { error: true, text: r.error });
-    if (r.ok) router.refresh();
+    router.refresh();
   };
   const waText = () => {
     const lines = now === 'delivered'
@@ -74,7 +74,7 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
       <div className="a-pagehead">
         <h1>Order {order.number}</h1>
         <span className="a-row">
-          {paid && <a className="a-btn" href={`/admin/slip/${order.id}`} target="_blank" rel="noopener">Packing slip</a>}
+          {paid && !order.inventory_review && now !== 'cancelled' && <a className="a-btn" href={`/admin/slip/${order.id}`} target="_blank" rel="noopener">Packing slip</a>}
           {order.invoice_number && <a className="a-btn" href={`/admin/invoice/${order.id}`} target="_blank" rel="noopener">Invoice</a>}
         </span>
       </div>
@@ -89,7 +89,9 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
         </div>
       )}
 
-      {paid && now !== 'cancelled' && (
+      {order.inventory_review && <div className="a-notice"><b>Stock review required</b><p>Payment was received. Update inventory, then save order progress before packing or shipping.</p></div>}
+      {order.test && <p className="a-notice">Test only. Do not ship or collect money.</p>}
+      {paid && !order.inventory_review && now !== 'cancelled' && (
         <div className="a-card a-fields a-next">
           <ol className="a-steps">{steps.map(([s, at]) => <li key={s} className={at ? 'is-done' : ''}><b>{s}</b><small>{at ? when(at) : ''}</small></li>)}</ol>
           {now === 'new' && (
@@ -124,7 +126,7 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
             </>
           )}
           {now === 'delivered' && <b>Delivered. Nothing more to do.</b>}
-          {c.phone && <span className="a-row"><a className="a-btn a-btn--small" href={waText()} target="_blank" rel="noopener noreferrer">Send update on WhatsApp</a><small>Opens WhatsApp with a ready message for {first}.</small></span>}
+          {c.phone && !order.test && <span className="a-row"><a className="a-btn a-btn--small" href={waText()} target="_blank" rel="noopener noreferrer">Send update on WhatsApp</a><small>Opens WhatsApp with a ready message for {first}.</small></span>}
           {msg && <p className={msg.error ? 'a-error' : 'a-ok'} role="status">{msg.text}</p>}
         </div>
       )}
@@ -196,7 +198,8 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
           <b>Payment</b>
           <small>Razorpay payment {order.razorpay_payment_id}{testMode ? ' (test mode)' : ''}</small>
           <span className="a-row"><a className="a-btn a-btn--small" href={dash} target="_blank" rel="noopener noreferrer">Open in Razorpay ↗</a></span>
-          {paid && left > 0 && (isOwner && paymentsOn ? (
+          {order.refund_pending_paise > 0 && <p className="a-notice">Refund pending verification. Check Razorpay before any further refund.</p>}
+          {paid && left > 0 && (isOwner && paymentsOn && order.test === testMode && !order.refund_pending_paise ? (
             <>
               <div className="a-grid2">
                 <label className="a-field"><span>Refund amount (₹, up to {left.toLocaleString('en-IN')})</span><input type="number" min="1" max={left} step="0.01" value={refundAmount} onChange={(e) => setRefundAmount(e.target.value)} /></label>

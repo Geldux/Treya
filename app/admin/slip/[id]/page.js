@@ -13,11 +13,11 @@ export default async function PackingSlip({ params }) {
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/i.test(String(id))) notFound();
   const [{ rows }, docs] = await Promise.all([
-    query('select number, status, items, customer, created_at, paid_at, shipping, total, note from orders where id = $1', [id]),
+    query('select number, status, items, customer, created_at, paid_at, shipping, total, note, test, inventory_review, fulfilment from orders where id = $1', [id]),
     query("select published from site_content where key = 'settings'"),
   ]);
   const o = rows[0];
-  if (!o) notFound();
+  if (!o || o.inventory_review || o.fulfilment === 'cancelled' || !['paid','partially_refunded','cod'].includes(o.status)) notFound();
   const s = withDefaults('settings', docs.rows[0]?.published);
   const c = o.customer || {};
   const count = o.items.reduce((n, l) => n + l.qty, 0);
@@ -28,6 +28,7 @@ export default async function PackingSlip({ params }) {
         <PrintButton />
       </div>
       <article className="inv slip">
+        {o.test && <h1>TEST ORDER — DO NOT SHIP</h1>}
         <section className="slip-label">
           <p className="slip-to">Deliver to</p>
           <p className="slip-name">{c.name}</p>

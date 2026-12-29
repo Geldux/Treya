@@ -1,6 +1,6 @@
 # Treya: where things stand and what comes next
 
-Last updated: 29 December 2026. Keep this file current: anyone picking the work up should be able
+Last updated: 30 December 2026. Keep this file current: anyone picking the work up should be able
 to continue from this file and `docs/plan.md` alone.
 
 ## 1. Where the project stands
@@ -10,8 +10,8 @@ to continue from this file and `docs/plan.md` alone.
   hand from a chosen commit.
 - **Database:** Neon PostgreSQL (free plan). All tables live in the `treya_site` schema and are
   created and upgraded by the app itself on first use (`lib/server/db.js`). There is no Prisma.
-- **Photos:** built-in photos are in `public/images/`. Photos uploaded in the admin go to Vercel Blob.
-- **Payments:** Razorpay code is in place but no keys are set, so only cash on delivery shows.
+- **Photos:** built-in photos are in `public/images/`. Existing Vercel uploads remain there. This branch adds persistent local WebP storage for new uploads; migration of old files waits for hosting.
+- **Payments:** owner configured Razorpay test API keys and webhook and redeployed Vercel. Test checkout opened; a captured payment and delivery of its signed webhook still need end-to-end verification. No live keys enabled.
 - **Owner account:** created. GST is switched off. No own domain yet.
 - **Target:** move to MilesWeb managed Node.js hosting with the domain `treya.store` and email
   `info@treya.store` (see `docs/plan.md`). Not bought yet.
@@ -65,8 +65,8 @@ tokens stored hashed in the database).
 ## 6. Known problems a client would notice
 
 - Policy pages (privacy, terms, returns, money back) are unpublished, and the live footer still
-  links to three of them. Fixed in PR 11, not live.
-- No contact page. Added in PR 11, not live.
+  links to three of them. Addressed in this implementation branch; not live.
+- No contact page. Added in this implementation branch; not live.
 - In the live admin data: the Hair Oil badge reads "1"; coupon LOVE (69% off above ₹300) is shown to
   every shopper; the footer company line is a placeholder; the home page "money back promise"
   points to an unpublished policy.
@@ -102,3 +102,13 @@ tokens stored hashed in the database).
 
 Rules for this repository: no secrets, customer data or personal contact details in commits;
 commits and pull requests are written in the developers' own names.
+
+## 9. Implementation candidate (30 December)
+See `docs/node-hosting-runbook.md` for packaging, environment, migration, handover and
+acceptance. This branch implements portable media, health, trusted ingress, atomic request
+throttles, test isolation, transaction-safe stock and online invoice creation, recoverable webhook
+processing and cumulative refund reconciliation. It filters draft policy links and adds contact.
+The build/test workflow is intended for Linux/Node 22 with disposable Postgres; the actual host,
+proxy topology, existing-media migration, KYC, client details, and full browser/payment acceptance
+remain launch gates. Do not merge PR 11's Cloudflare runtime. Review coupon LOVE, placeholder
+company details and the badge with the client; no commercial settings are changed here.

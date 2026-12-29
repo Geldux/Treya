@@ -124,7 +124,7 @@ export default function Checkout() {
       retry: { enabled: true },
       modal: {
         confirm_close: true,
-        ondismiss: () => { setBusy(''); reportPaymentProblem({ razorpay_order_id: res.razorpayOrderId, reason: 'Payment window closed' }).catch(() => {}); },
+        ondismiss: () => { setBusy(''); reportPaymentProblem({ razorpay_order_id: res.razorpayOrderId, token: res.token, reason: 'Payment window closed' }).catch(() => {}); },
       },
       handler: async (r) => {
         setBusy('Confirming your payment…');
@@ -138,7 +138,7 @@ export default function Checkout() {
       },
     });
     rzp.on('payment.failed', (r) => {
-      reportPaymentProblem({ razorpay_order_id: res.razorpayOrderId, reason: r?.error?.description || 'Payment failed' }).catch(() => {});
+      reportPaymentProblem({ razorpay_order_id: res.razorpayOrderId, token: res.token, reason: r?.error?.description || 'Payment failed' }).catch(() => {});
     });
     setBusy('');
     rzp.open();

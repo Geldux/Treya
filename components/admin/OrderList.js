@@ -6,7 +6,7 @@ import { rupees, when } from './format';
 
 export const STATUS = { pending: ['Waiting for payment', ''], paid: ['Paid', 'ok'], failed: ['Payment failed', 'warn'], abandoned: ['Not paid', ''], refunded: ['Refunded', 'warn'], partially_refunded: ['Partly refunded', 'warn'], cod: ['Cash on delivery', 'ok'] };
 export const FULFIL = { new: 'New', packed: 'Packed', shipped: 'Shipped', delivered: 'Delivered', cancelled: 'Cancelled' };
-const TABS = [['to-ship', 'To pack and ship'], ['on-the-way', 'On the way'], ['cod', 'Cash on delivery'], ['paid', 'All paid'], ['all', 'Everything']];
+const TABS = [['to-ship', 'To pack and ship'], ['on-the-way', 'On the way'], ['cod', 'Cash on delivery'], ['paid', 'All paid'], ['all', 'Everything'], ['test', 'Test orders']];
 
 export default function OrderList({ initial, stats, search = '' }) {
   const [tab, setTab] = useState(search ? 'all' : 'to-ship');
@@ -41,7 +41,7 @@ export default function OrderList({ initial, stats, search = '' }) {
               <li key={o.id} className="a-prow">
                 <Link href={`/admin/orders/${o.id}`} className="a-prow__main a-prow__main--text">
                   <span><b>{o.number} · {rupees(o.total)}</b><small>{o.name}{o.city ? `, ${o.city}` : ''} · {when(o.paid_at || o.created_at)}</small>
-                    <span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{o.status === 'paid' && <em className={`a-pill${o.fulfilment === 'new' ? ' a-pill--warn' : ''}`}>{o.fulfilment === 'new' ? 'To pack' : o.fulfilment === 'packed' ? 'Packed, to ship' : FULFIL[o.fulfilment]}</em>}{o.status === 'cod' && Array.isArray(o.risk) && o.risk.length > 0 && !['delivered', 'cancelled'].includes(o.fulfilment) && <em className="a-pill a-pill--warn">Check first</em>}{o.test && <em className="a-pill">Test</em>}</span></span>
+                    <span className="a-row"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{o.status === 'paid' && <em className={`a-pill${o.fulfilment === 'new' ? ' a-pill--warn' : ''}`}>{o.fulfilment === 'new' ? 'To pack' : o.fulfilment === 'packed' ? 'Packed, to ship' : FULFIL[o.fulfilment]}</em>}{o.status === 'cod' && Array.isArray(o.risk) && o.risk.length > 0 && !['delivered', 'cancelled'].includes(o.fulfilment) && <em className="a-pill a-pill--warn">Check first</em>}{o.inventory_review && <em className="a-pill a-pill--warn">Stock review</em>}{o.test && <em className="a-pill">Test</em>}</span></span>
                 </Link>
               </li>
             );
