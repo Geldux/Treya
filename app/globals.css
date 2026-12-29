@@ -614,6 +614,17 @@ a, button, [role="button"], input, select, textarea, label { -webkit-tap-highlig
 .inv th { font-size: 11px; color: #6b6b6b; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; background: #faf7f0; }
 .inv th.l, .inv td.l { text-align: left; white-space: normal; }
 .inv td small { display: block; color: #6b6b6b; }
+/* On phones each invoice line becomes its own block, so no column is hidden off the side. */
+@media screen and (max-width: 640px) {
+  .inv table { min-width: 0; }
+  .inv thead { display: none; }
+  .inv tbody tr { display: block; padding: 8px 0; border-bottom: 1px solid #eee9de; }
+  .inv tbody td { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border: 0; white-space: normal; text-align: right; }
+  .inv tbody td::before { content: attr(data-l); color: #6b6b6b; font-size: 12px; text-align: left; }
+  .inv tbody td[data-l="#"] { display: none; }
+  .inv tbody td.l { display: block; text-align: left; font-weight: 600; padding-bottom: 4px; }
+  .inv tbody td.l::before { content: none; }
+}
 .inv-totals { display: grid; justify-items: end; gap: 6px; padding-top: 14px; }
 .inv-totals dl { margin: 0; display: grid; gap: 4px; min-width: min(320px, 100%); }
 .inv-grand { border-top: 1px solid #1c1c1c; padding-top: 6px; font-size: 16px; }
