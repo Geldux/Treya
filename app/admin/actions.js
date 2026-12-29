@@ -359,7 +359,7 @@ export async function usageStats() {
   const [p, o, m, t, d] = await Promise.all([
     query("select count(*) filter (where status = 'live')::int as live, count(*) filter (where status = 'hidden')::int as hidden, count(*) filter (where status = 'archived')::int as archived from products"),
     query('select count(*)::int as n, count(*) filter (where code is not null)::int as codes from offers'),
-    query('select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes, coalesce(sum(size) filter (where url like '/media/%'),0)::bigint as local_bytes, coalesce(sum(size) filter (where url not like '/media/%'),0)::bigint as legacy_bytes from media'),
+    query("select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes, coalesce(sum(size) filter (where url like '/media/%'),0)::bigint as local_bytes, coalesce(sum(size) filter (where url not like '/media/%'),0)::bigint as legacy_bytes from media"),
     query('select count(*)::int as n from admins where not disabled'),
     query('select pg_database_size(current_database())::bigint as bytes'),
   ]);
