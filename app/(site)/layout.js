@@ -1,3 +1,4 @@
+import { connection } from 'next/server';
 import { Providers } from '@/components/Providers';
 import Header from '@/components/Header';
 import MenuDrawer from '@/components/MenuDrawer';
@@ -42,10 +43,13 @@ export async function generateMetadata() {
 }
 
 export default async function SiteLayout({ children }) {
+  // A prebuilt release must read actual DB/keys on the first visit, not show build-time defaults.
+  if (process.env.TREYA_STANDALONE === '1') await connection();
   const site = await getSite();
   const shared = {
     settings: site.settings,
     navigation: site.navigation,
+    publishedPages: site.pages.list.filter((p) => !p.isDraft || site.preview).map((p) => p.slug),
     products: site.products.map(cardProduct),
     payments: site.payments,
     tax: { enabled: Boolean(site.tax?.enabled), pricesIncludeTax: site.tax?.pricesIncludeTax !== false, defaultRate: site.tax?.defaultRate, shippingRate: site.tax?.shippingRate, state: site.tax?.state || '' },

@@ -385,7 +385,7 @@ export const SECTION_COMPONENTS = {
 };
 
 export default function HomeSections({ site }) {
-  return site.home.sections.filter((s) => !s.hidden).map((s, i) => {
+  return site.home.sections.filter((s) => !s.hidden && (s.type !== 'promise' || site.preview || site.pages.list.some((p) => p.slug === 'money-back-policy' && !p.isDraft))).map((s, i) => {
     const C = SECTION_COMPONENTS[s.type];
     return C ? <C key={s.id || i} s={s} site={site} /> : null;
   });

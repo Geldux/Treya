@@ -4,7 +4,7 @@ import SmartLink from '@/components/SmartLink';
 import { getSite, getPublishedSite } from '@/lib/server/content';
 import { pic } from '@/lib/image';
 
-export async function generateStaticParams() { return (await getPublishedSite()).pages.list.filter((p) => p.slug !== 'faq').map((p) => ({ slug: p.slug })); }
+export async function generateStaticParams() { return (await getPublishedSite()).pages.list.filter((p) => p.slug !== 'faq' && !p.isDraft).map((p) => ({ slug: p.slug })); }
 export async function generateMetadata({ params }) {
   const { slug } = await params;
   const p = (await getSite()).pages.list.find((x) => x.slug === slug);

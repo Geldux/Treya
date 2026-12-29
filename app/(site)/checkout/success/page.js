@@ -22,7 +22,7 @@ export default async function OrderPage({ searchParams }) {
   if (dbConfigured() && /^TR\d{1,10}$/.test(number) && /^[\w-]{20,60}$/.test(token)) {
     const { rows } = await query(
       `select id, number, status, fulfilment, items, subtotal, discount, shipping, total, coupon_code, customer, created_at, tax_paise,
-              invoice_number, courier, tracking_number, tracking_url, refunded_paise, tax, prepaid_discount
+              invoice_number, courier, tracking_number, tracking_url, refunded_paise, tax, prepaid_discount, test, inventory_review
          from orders where number = $1 and view_token = $2`, [number, token]);
     order = rows[0] || null;
     if (order && PAID.includes(order.status) && !order.invoice_number) {
@@ -46,9 +46,9 @@ export default async function OrderPage({ searchParams }) {
       {placed && fresh && <ClearCart />}
       {!paid && order.status === 'pending' && <AutoRefresh seconds={4} times={15} />}
       <h1>{placed ? (fresh ? payments.successTitle : `Order ${order.number}`) : order.status === 'pending' ? 'We are confirming your payment' : 'This order was not paid'}</h1>
-      <p>{cod ? ((fresh && payments.codSuccessText) || `Please keep ${inr(order.total)} ready to pay in cash or UPI when your order arrives.`) : paid ? ((fresh && payments.successText) || 'Here is where your order is.') : order.status === 'pending'
+      <p>{order.test ? 'This is a test order. No real money or shipment is involved.' : order.inventory_review ? 'Your payment was received. Our team is checking stock before dispatch.' : cod ? ((fresh && payments.codSuccessText) || `Please keep ${inr(order.total)} ready to pay in cash or UPI when your order arrives.`) : paid ? ((fresh && payments.successText) || 'Here is where your order is.') : order.status === 'pending'
         ? 'This usually takes a few seconds and this page updates by itself. If money left your account, your order is safe and will be confirmed shortly.'
-        : 'The payment for this order did not go through. No money was taken, or any amount taken will go back to you automatically. You can place the order again from your cart.'}</p>
+        : 'The payment for this order did not go through. If your account shows a debit, check your order status or contact support before paying again. You can place the order again from your cart.'}</p>
 
       {placed && order.fulfilment !== 'cancelled' && (
         <ol className="track" aria-label="Order progress">

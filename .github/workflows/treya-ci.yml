@@ -1,0 +1,64 @@
+name: Treya verification
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: treya-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: treya_ci
+          POSTGRES_DB: treya_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      TEST_DATABASE_URL: postgres://postgres:treya_ci@127.0.0.1:5432/treya_ci
+      TREYA_STANDALONE: '1'
+      NEXT_PUBLIC_SITE_URL: https://treya.store
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: /usr/bin/time -v npm run build
+      - run: bash scripts/package-standalone.sh
+      - name: Start standalone and check health
+        run: |
+          cd .next/standalone
+          DATABASE_URL="$TEST_DATABASE_URL" TREYA_STANDALONE=1 TREYA_MEDIA_DIR="$RUNNER_TEMP/treya-media" TREYA_TEST_ORDERS=1 RAZORPAY_KEY_ID=rzp_test_CITest RAZORPAY_KEY_SECRET=treya_ci_key_only RAZORPAY_WEBHOOK_SECRET=treya_ci_webhook_only RAZORPAY_API_URL=http://127.0.0.1:3101 HOSTNAME=127.0.0.1 PORT=3100 node server.js > "$RUNNER_TEMP/treya.log" 2>&1 &
+          pid=$!
+          trap 'kill "$pid" || true; cat "$RUNNER_TEMP/treya.log"' EXIT
+          for i in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:3100/api/health/; then break; fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:3100/api/health/ | grep '"ready":true'
+          curl --fail --silent http://127.0.0.1:3100/ > /dev/null
+          curl --fail --silent http://127.0.0.1:3100/contact/ > /dev/null
+          curl --fail --silent http://127.0.0.1:3100/images/treya-logo.webp > /dev/null
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -X POST http://127.0.0.1:3100/api/razorpay/webhook/ -d '{}')" = 401
+          cd ../..
+          node scripts/smoke-payments.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: treya-node-linux-x64
+          path: release/treya-node-linux-x64.tar.gz
+          retention-days: 3

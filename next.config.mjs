@@ -40,6 +40,7 @@ const security = [
 ];
 
 const nextConfig = {
+  ...(process.env.TREYA_STANDALONE === '1' ? { output: 'standalone' } : {}),
   trailingSlash: true,
   poweredByHeader: false,
   reactStrictMode: true,
@@ -64,4 +65,4 @@ const nextConfig = {
   },
 };
 
-export default withBotId(nextConfig);
+export default process.env.VERCEL ? withBotId(nextConfig) : nextConfig;

@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { put, del } from '@vercel/blob';
+import { storePhoto, deletePhoto, mediaConfigured } from '@/lib/server/media-store';
 import QRCode from 'qrcode';
 import { query, tx, dbConfigured } from '@/lib/server/db';
 import {
@@ -13,8 +13,8 @@ import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/c
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
-import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
-const realOnly = () => (testMode() ? '' : ' and not test');
+import { refundPayment, fetchPayment, markRefunded, takeStock, returnStock, StockUnavailable, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
+const realOnly = () => ' and not test';
 
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
@@ -45,7 +45,7 @@ export async function loginAction(_prev, form) {
   if (trippedHoneypot(form)) { await burnTime(password); return fail('That email and password don’t match.'); }
   if (await looksLikeBot()) return fail('We couldn’t confirm this sign in. Please refresh the page and try again.');
   try {
-    if (await tooManyAttempts(email)) return fail('Too many tries. Please wait 15 minutes and try again.');
+    if (await rateLimited(`admin-login:${await clientIp()}`, 30, 15) || await rateLimited(`admin-login-email:${email}`, 10, 15) || await tooManyAttempts(email)) return fail('Too many tries. Please wait 15 minutes and try again.');
     const { rows } = await query('select id, password_hash, totp_enabled, disabled from admins where email = $1', [email]);
     const a = rows[0];
     const ok = a ? await verifyPassword(password, a.password_hash) : (await burnTime(password), false);
@@ -290,7 +290,7 @@ export async function deleteProduct(id) {
 
 export async function listOffers() {
   await requireAdmin();
-  const { rows } = await query(`select o.*, (select count(*)::int from orders where coupon_code = o.code and status in ('paid', 'partially_refunded')) as uses
+  const { rows } = await query(`select o.*, (select count(*)::int from orders where coupon_code = o.code and not test and status in ('paid', 'partially_refunded', 'cod')) as uses
                                    from offers o order by created_at desc`);
   return rows.map(rowToOffer);
 }
@@ -359,20 +359,20 @@ export async function usageStats() {
   const [p, o, m, t, d] = await Promise.all([
     query("select count(*) filter (where status = 'live')::int as live, count(*) filter (where status = 'hidden')::int as hidden, count(*) filter (where status = 'archived')::int as archived from products"),
     query('select count(*)::int as n, count(*) filter (where code is not null)::int as codes from offers'),
-    query('select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes from media'),
+    query("select count(*)::int as n, coalesce(sum(size), 0)::bigint as bytes, coalesce(sum(size) filter (where url like '/media/%'),0)::bigint as local_bytes, coalesce(sum(size) filter (where url not like '/media/%'),0)::bigint as legacy_bytes from media"),
     query('select count(*)::int as n from admins where not disabled'),
     query('select pg_database_size(current_database())::bigint as bytes'),
   ]);
   return {
     products: p.rows[0], offers: o.rows[0], team: t.rows[0].n,
-    photos: { count: m.rows[0].n, bytes: Number(m.rows[0].bytes) },
+    photos: { count: m.rows[0].n, bytes: Number(m.rows[0].bytes), localBytes: Number(m.rows[0].local_bytes), legacyBytes: Number(m.rows[0].legacy_bytes) },
     databaseBytes: Number(d.rows[0].bytes),
   };
 }
 
 export async function uploadMedia(form) {
   const admin = await requireAdmin();
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return fail('Photo storage is not connected yet.');
+  if (!mediaConfigured()) return fail('Photo storage is not connected yet.');
   const file = form.get('file');
   if (!file || typeof file.arrayBuffer !== 'function') return fail('Choose a photo first.');
   if (file.size > 4 * 1024 * 1024) return fail('That photo is too big. Please use one under 4 MB.');
@@ -381,10 +381,11 @@ export async function uploadMedia(form) {
   if (!kind) return fail('Only JPG, PNG or WebP photos can be uploaded.');
   const name = String(form.get('name') || 'photo').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').slice(0, 40) || 'photo';
   try {
-    const blob = await put(`treya-media/${name}.${kind[1]}`, buf, { access: 'public', contentType: kind[0], addRandomSuffix: true, cacheControlMaxAge: 31536000 });
-    const w = Math.min(20000, Math.max(0, Number(form.get('width')) || 0)) || null;
-    const h = Math.min(20000, Math.max(0, Number(form.get('height')) || 0)) || null;
-    const { rows } = await query('insert into media (url, pathname, name, width, height, size, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id, url, name, width, height, size, created_at', [blob.url, blob.pathname, name, w, h, buf.length, admin.email]);
+    const blob = await storePhoto(buf);
+    let rows;
+    try {
+      ({ rows } = await query('insert into media (url, pathname, name, width, height, size, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id, url, name, width, height, size, created_at', [blob.url, blob.pathname, name, blob.width, blob.height, blob.size, admin.email]));
+    } catch (error) { await deletePhoto(blob.url).catch(() => {}); throw error; }
     await audit(admin, 'Uploaded photo', name);
     return { ok: true, media: rows[0] };
   } catch (e) { return fail(friendly(e)); }
@@ -405,7 +406,7 @@ export async function deleteMedia(id, force = false) {
   const used = await mediaUsage(rows[0].url);
   if (used.length && !force) return { ok: false, used, error: `This photo is used in: ${used.join(', ')}.` };
   try {
-    await del(rows[0].url);
+    await deletePhoto(rows[0].url);
     await query('delete from media where id = $1', [id]);
     await audit(admin, 'Deleted photo', rows[0].name);
     return { ok: true };
@@ -549,8 +550,9 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   await requireAdmin();
   const where = [];
   const args = [];
-  if (filter === 'to-ship') where.push("status in ('paid', 'cod') and fulfilment in ('new', 'packed')");
-  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped'");
+  if (filter === 'to-ship') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed') and not test");
+  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped' and not test");
+  else if (filter === 'test') where.push('test');
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
   if (s) {
@@ -559,7 +561,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   }
   args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test, risk
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test, risk, inventory_review
        from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
   return rows;
 }
@@ -595,7 +597,7 @@ export async function updateOrder(id, changes) {
   let soldOut = false;
   let collected = false;
   const out = await tx(async (c) => {
-    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken from orders where id = $1 for update', [id]);
+    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken, stock_lines, test, inventory_review from orders where id = $1 for update', [id]);
     const o = rows[0];
     if (!o) return null;
     const paid = o.status === 'paid' || o.status === 'partially_refunded' || o.status === 'cod';
@@ -603,7 +605,12 @@ export async function updateOrder(id, changes) {
     // Cancelling puts the items back on the stock count; undoing a cancel takes them again.
     const restock = next === 'cancelled' && o.fulfilment !== 'cancelled' && o.stock_taken;
     if (restock) await returnStock(c, o);
-    if (next !== 'cancelled' && o.fulfilment === 'cancelled' && !o.stock_taken && (o.status === 'paid' || o.status === 'cod')) soldOut = await takeStock(c, o);
+    if (!o.test && next !== 'cancelled' && paid && !o.stock_taken && (o.fulfilment === 'cancelled' || o.inventory_review)) {
+      try { soldOut = await takeStock(c, o); } catch (e) {
+        if (e instanceof StockUnavailable) return { error: 'Not enough stock. Update stock before packing or shipping this order.' };
+        throw e;
+      }
+    }
     // Cash on delivery: once delivered, the courier has collected the money, so it counts as paid.
     if (o.status === 'cod' && next === 'delivered') {
       await c.query("update orders set status = 'paid', paid_at = coalesce(paid_at, now()) where id = $1", [id]);
@@ -618,6 +625,7 @@ export async function updateOrder(id, changes) {
     return { number: o.number, fulfilment: next, restocked: restock };
   });
   if (!out) return fail('Order not found.');
+  if (out.error) return fail(out.error);
   if (collected) await afterPaid(id).catch((e) => console.error('Invoice after cash on delivery failed', e?.message));
   await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
   if (out.restocked || soldOut) refreshSite();
@@ -632,23 +640,31 @@ export async function refundOrder(id, rupees, reason) {
   if (!paymentsConfigured()) return fail('Razorpay is not connected, so refunds can only be made in the Razorpay dashboard.');
   if (await rateLimited(`refund:${admin.id}`, 10, 15)) return fail('Too many refunds in a short time. Please wait a few minutes.');
   const amount = Math.round(Number(rupees) * 100);
-  const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id from orders where id = $1', [id]);
+  const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id, test from orders where id = $1', [id]);
   const o = rows[0];
   if (!o || !o.razorpay_payment_id || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
-  const left = o.amount_paise - o.refunded_paise;
+  if (o.test !== testMode()) return fail('Switch to the matching Razorpay mode before refunding this order.');
+  let canonical;
+  try { canonical = await fetchPayment(o.razorpay_payment_id); } catch { return fail('Could not verify the payment in Razorpay. No refund submitted.'); }
+  if (canonical.id !== o.razorpay_payment_id || Number(canonical.amount) !== o.amount_paise || !Number.isSafeInteger(canonical.amount_refunded)) return fail('Payment details need checking in Razorpay.');
+  await markRefunded(canonical.id, canonical.amount_refunded);
+  const left = o.amount_paise - Math.max(o.refunded_paise, canonical.amount_refunded);
   if (!(amount >= 100) || amount > left) return fail(`Enter an amount between ₹ 1 and ₹ ${(left / 100).toLocaleString('en-IN')}.`);
+  // Durable lock: only one outstanding request per order, including ambiguous gateway failures.
+  const claim = await query('update orders set refund_pending_paise = $2, refund_pending_base = $3 where id = $1 and refund_pending_paise = 0 and refunded_paise = $3 returning id', [id, amount, canonical.amount_refunded]);
+  if (!claim.rowCount) return fail('A refund is already pending or the balance changed. Refresh and check Razorpay before trying again.');
   let refund;
   try {
     refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
   } catch (e) {
     console.error('Refund failed', e?.message);
-    return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+    return fail('Refund outcome is not confirmed. Check the Razorpay dashboard before trying again. The order is locked against duplicate refunds.');
   }
   const done = Number(refund?.amount) || amount;
-  await query(
-    `update orders set refunded_paise = least(amount_paise, refunded_paise + $2),
-            status = case when refunded_paise + $2 >= amount_paise then 'refunded' else 'partially_refunded' end, updated_at = now()
-      where id = $1`, [id, done]);
+  try {
+    const updated = await fetchPayment(o.razorpay_payment_id);
+    if (updated.id === o.razorpay_payment_id) await markRefunded(updated.id, updated.amount_refunded);
+  } catch (e) { console.error('Refund reconciliation pending', e?.message); }
   await audit(admin, 'Refunded order', `${o.number} · ₹ ${(done / 100).toLocaleString('en-IN')}`, { refund: String(refund?.id || '').slice(0, 40), reason: oneLine(reason, 200) });
   return { ok: true, refunded: done };
 }
@@ -679,9 +695,9 @@ export async function listCustomers(search = '', offset = 0) {
 export async function orderStats() {
   await requireAdmin();
   const { rows } = await query(`select
-      count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
-      count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
-      coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
+      count(*) filter (where status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed') and not test)::int as to_ship,
+      count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day' and not test)::int as today,
+      coalesce(sum(total - refunded_paise / 100) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);
   return rows[0];
 }
