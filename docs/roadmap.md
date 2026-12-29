@@ -75,6 +75,11 @@ tokens stored hashed in the database).
   every shopper; the footer company line is a placeholder; the home page "money back promise"
   points to an unpublished policy.
 - README and some docs still describe earlier stages; update as work lands.
+- On the live site, cash orders placed at the same moment could take more than the stock count
+  (found by the new checks). Fixed on `node-hosting`, not live.
+- Paid orders always take their stock, because the money is already paid. If two people pay for
+  the very last item at the same moment, the count stops at 0 and one order needs a restock or a
+  refund. This is by design and rare.
 
 ## 7. Hosting notes for MilesWeb (from their public pages, 29 Dec 2026)
 
@@ -94,7 +99,9 @@ tokens stored hashed in the database).
 | 1 | Done: plan checked against the code (section 9) | Developers |
 | 2 | Done on `node-hosting`: plain Node.js server support, PR 11 fixes, automated checks, build measured (about 760 MB, 8 s) | Developers |
 | 3 | Review and merge `node-hosting` | Owner's yes |
-| 4 | Decide which missing items are needed for launch (order emails, backups, uptime alerts are the main ones) | Owner |
+| 4 | Done on `node-hosting`: end-to-end checks, backups with a tested restore, local load test, cleaned error logs (`docs/node-hosting.md`) | Developers |
+| 4a | Decide whether order emails are needed for launch | Owner |
+| 4b | Open the uptime monitor account and set up the daily backup cron on the host | Owner or client |
 | 5 | Written answers from MilesWeb to `docs/plan.md` section 2 | Owner |
 | 6 | Buy hosting (yearly, UPI) | Owner's yes |
 | 7 | Client details: legal name, address, GSTIN, Razorpay account after KYC, final products and prices, shipping rules | Client |
@@ -133,7 +140,7 @@ There = works today. Partly = some of it. Missing = not built.
 | Product photo uploads | There | needs `UPLOAD_DIR` (or Blob on Vercel) |
 | Categories | Missing | one catalogue page today |
 | Product variants (sizes, colours) | Missing | each pack size is its own product |
-| Stock counts and low stock warning | There | |
+| Stock counts and low stock warning | There | cash orders can no longer take more than the stock (fixed 29 Dec) |
 | Prices, MRP and discounts | There | |
 | Coupons (limits, once per customer, shown or hidden codes) | There | |
 | Customers | Partly | list of buyers by phone; no customer accounts |
@@ -158,8 +165,8 @@ There = works today. Partly = some of it. Missing = not built.
 | Safe, repeatable database setup | There | `lib/server/db.js`, additive changes only |
 | Connection pooling | There | small pool per server |
 | No duplicate payment records | There | unique Razorpay order and payment ids |
-| Our own backups of the database and photos | Missing | to set up with the host and Neon |
-| Restore tested | Missing | |
+| Our own backups of the database and photos | There | `tools/backup.mjs`, daily cron on the host; weekly copy off the host is a manual step |
+| Restore tested | There | `scripts/backup-check.mjs` runs on every pull request |
 
 ### Security (plan section 8)
 
@@ -178,7 +185,7 @@ There = works today. Partly = some of it. Missing = not built.
 | Password reset | Partly | the owner sets a new password for staff; no email reset |
 | No secrets in code | There | |
 | Least-privilege database user | Partly | to review with the host setup |
-| Error tracking and uptime alerts | Missing | health check added for a monitor to use |
+| Error tracking and uptime alerts | Partly | errors logged without personal details (`lib/server/log.js`); uptime monitor chosen, account still to open |
 
 Rules for this repository: no secrets, customer data or personal contact details in commits;
 commits and pull requests are written in the developers' own names.

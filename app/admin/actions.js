@@ -14,6 +14,7 @@ import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
 import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
+import { logError } from '@/lib/server/log';
 const realOnly = () => (testMode() ? '' : ' and not test');
 
 // Every action below checks who is signed in on the server before doing anything.
@@ -30,7 +31,7 @@ const friendly = (e) => {
   if (m.includes('duplicate key') && m.includes('code')) return 'Another offer already uses that code.';
   if (m.includes('duplicate key') && m.includes('email')) return 'Someone with that email already has access.';
   if (m.startsWith('Only the owner') || m.startsWith('Please choose')) return m;
-  console.error(e);
+  logError('admin', e);
   return 'Something went wrong while saving. Please try again.';
 };
 
@@ -618,7 +619,7 @@ export async function updateOrder(id, changes) {
     return { number: o.number, fulfilment: next, restocked: restock };
   });
   if (!out) return fail('Order not found.');
-  if (collected) await afterPaid(id).catch((e) => console.error('Invoice after cash on delivery failed', e?.message));
+  if (collected) await afterPaid(id).catch((e) => logError('invoice after cash on delivery', e));
   await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
   if (out.restocked || soldOut) refreshSite();
   return { ok: true, fulfilment: out.fulfilment, restocked: out.restocked };
@@ -641,7 +642,7 @@ export async function refundOrder(id, rupees, reason) {
   try {
     refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
   } catch (e) {
-    console.error('Refund failed', e?.message);
+    logError('refund', e);
     return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
   }
   const done = Number(refund?.amount) || amount;

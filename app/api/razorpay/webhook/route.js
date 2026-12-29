@@ -1,5 +1,6 @@
 import { query, dbConfigured } from '@/lib/server/db';
 import { validWebhookSignature, markPaid, markFailed, markRefunded, settlePayment } from '@/lib/server/payments';
+import { logError } from '@/lib/server/log';
 
 // Razorpay calls this address when a payment changes (set it up in Razorpay › Webhooks).
 // Every call is checked against RAZORPAY_WEBHOOK_SECRET, and each event is handled once
@@ -49,7 +50,7 @@ export async function POST(request) {
     await query("delete from payment_events where received_at < now() - interval '30 days'").catch(() => {});
     return ok();
   } catch (e) {
-    console.error('Webhook failed', e?.message);
+    logError('razorpay webhook', e);
     // Let Razorpay retry: forget the event so the retry is processed.
     if (eventId) await query('delete from payment_events where event_id = $1', [eventId]).catch(() => {});
     return new Response('error', { status: 500 });

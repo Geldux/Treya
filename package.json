@@ -8,7 +8,11 @@
     "start": "next start",
     "build:node": "BUILD_STANDALONE=1 next build && node scripts/pack-node.mjs",
     "start:node": "cd deploy && node app.js",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "backup-check": "node scripts/backup-check.mjs",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs"
   },
   "dependencies": {
     "@vercel/blob": "^2.9.0",

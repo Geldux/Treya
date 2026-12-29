@@ -53,12 +53,79 @@ host's GitHub deploy at that branch, with `app.js` as the startup file and no bu
 workflow needs the repository secret `DATABASE_URL_UNPOOLED` and the variable
 `NEXT_PUBLIC_SITE_URL`.
 
+## Backups
+
+The site makes its own backups with two small tools that ship inside `deploy/tools/`. They need
+only Node.js, no `pg_dump`.
+
+- `tools/backup.mjs` saves every shop table in one consistent snapshot (products, pages,
+  offers, orders, invoices, staff accounts, activity log) and copies the uploaded photos. Sign-in
+  sessions are left out on purpose. Each backup is a folder named `treya-YYYYMMDD-HHMMSS` with
+  `database.json.gz`, `photos/` and `manifest.json` (row counts and a checksum). Photos that the
+  previous backup already holds are linked, not copied again. The newest `BACKUP_KEEP` backups
+  are kept (default 14).
+- `tools/restore.mjs <backup folder>` puts a backup back. It refuses a damaged backup, and it
+  refuses to overwrite a database that already has orders unless `--replace` is added. On a new,
+  empty database, start the site once (open `/api/health/`) so it creates its tables, then run it.
+
+Set-up on the host (the owner or client does this, as it holds the database address):
+
+1. Make a folder outside the website folder and outside `public_html`, for example
+   `~/treya-backups`. Backups hold customers' names, phone numbers and addresses.
+2. Make a file outside the website folder, for example `~/treya-backup.env`, readable only by the
+   account (`chmod 600`), with three lines: `DATABASE_URL_UNPOOLED=...`, `UPLOAD_DIR=...` (the same
+   folder the site uses) and `BACKUP_DIR=~/treya-backups` written as a full path.
+3. Add a daily cron job in the hosting panel, at a quiet hour:
+   `cd ~/path-to-site && node --env-file=$HOME/treya-backup.env tools/backup.mjs`
+4. Once a week, download the newest backup folder from the hosting file manager and keep it
+   somewhere the client owns (their computer or their own Google Drive). A backup that lives only
+   on the same server is lost with the server.
+
+Never put a backup in the repository, in a GitHub Actions artifact or in a public folder.
+
+Neon also keeps its own short restore history for the database; check the client's Neon plan for
+how far back it goes.
+
+## Logs and errors
+
+Every line the server writes goes through `lib/server/log.js`, which hides email addresses, phone
+numbers, long numbers (PIN codes, card or account numbers, one-time codes), database addresses
+and password-like values before they reach the host's log files. Each failed request also writes
+one line of JSON with `"level":"error"`, the page, and a `ref-...` reference that matches the
+one a visitor sees on the error page. Search the host's Node.js app log for `"level":"error"`.
+
+## Uptime monitor
+
+Suggested: UptimeRobot's free plan. Its help page says the free plan may be used for business
+sites; it checks every 5 minutes and sends email alerts. Add one HTTP(s) monitor for
+`https://treya.store/api/health/` and send alerts to `info@treya.store`. The health check answers
+503 when the database cannot be reached, so the monitor also catches a database problem. The
+account is opened by the client or owner, not by developers.
+
+## Tests and evidence
+
+Run on GitHub for every pull request (`.github/workflows/ci.yml`), with a throwaway PostgreSQL:
+
+- `scripts/smoke.mjs`: main pages, photos, health check, error pages.
+- `scripts/e2e.mjs`: first owner setup, sign in, roles, photo upload and resizing, photo kept after
+  a redeploy, cash order with stock and invoice, 20 shoppers at once for 5 items, online payment with
+  a stand-in Razorpay (signature, wrong amount, webhooks, repeated events, partial and full refunds),
+  and a check that the server log holds no customer, staff or secret values.
+- `scripts/backup-check.mjs`: backup, restore into a second empty database, every table compared
+  row for row, photos back, sign in and new order numbers on the restored copy.
+
+Results from the last local run are in `docs/evidence/`. `scripts/load.mjs` is a load test for a
+copy on your own machine only (`npm install --no-save autocannon` first); never run it against the
+live site or a host. Its last result is in `docs/evidence/load.md`.
+
 ## After switching
 
 1. Open `https://treya.store/api/health/`: it should answer `{"ok":true,"db":"ok"}`.
 2. Upload a photo in the admin, redeploy, and check the photo is still there.
-3. In Razorpay, set the webhook to `https://treya.store/api/razorpay/webhook`.
-4. Place a test cash order and, with test keys, a test paid order.
+3. Run the backup once by hand and check a `treya-...` folder appears in the backup folder.
+4. In Razorpay, set the webhook to `https://treya.store/api/razorpay/webhook`.
+5. Add the uptime monitor.
+6. Place a test cash order and, with test keys, a test paid order.
 
 ## Going back
 
