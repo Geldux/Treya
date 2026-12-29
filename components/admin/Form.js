@@ -273,7 +273,7 @@ function SectionsField({ value, onChange, ctx }) {
   );
 }
 
-export const SITE_LINKS = ['/', '/collections/all-products/', '/hair-test/', '/cart/', '/pages/faq/', '/pages/about-us/', '/pages/money-back-policy/', '/pages/privacy-policy/', '/pages/terms-of-service/', '/pages/return-policy/', '/blogs/all/', '/#stories'];
+export const SITE_LINKS = ['/', '/collections/all-products/', '/hair-test/', '/cart/', '/pages/faq/', '/contact/', '/pages/about-us/', '/pages/money-back-policy/', '/pages/privacy-policy/', '/pages/terms-of-service/', '/pages/return-policy/', '/blogs/all/', '/#stories'];
 export function LinkSuggestions({ products = [] }) {
   return <datalist id="a-site-links">{[...SITE_LINKS, ...products.map((p) => `/products/${p.slug}/`)].map((l) => <option key={l} value={l} />)}</datalist>;
 }

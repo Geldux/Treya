@@ -1,6 +1,7 @@
 'use client';
 import { useActionState } from 'react';
 import { setupOwnerAction } from '@/app/admin/actions';
+import Turnstile from './Turnstile';
 
 export default function SetupForm({ enabled }) {
   const [state, action, pending] = useActionState(setupOwnerAction, null);
@@ -17,6 +18,7 @@ export default function SetupForm({ enabled }) {
             <label className="a-field"><span>Your name</span><input name="name" autoComplete="name" required /></label>
             <label className="a-field"><span>Email</span><input name="email" type="email" autoComplete="username" required autoCapitalize="none" /></label>
             <label className="a-field"><span>Choose a password (10 characters or more)</span><input name="password" type="password" autoComplete="new-password" minLength={10} required /></label>
+            <Turnstile resetKey={state} />
             {state?.error && <p className="a-error" role="alert">{state.error}</p>}
             <button className="a-btn a-btn--primary a-btn--block" disabled={pending}>{pending ? 'Creating…' : 'Create owner account'}</button>
           </form>

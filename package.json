@@ -5,16 +5,24 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "cf:build": "HOSTING=cloudflare opennextjs-cloudflare build && cp cloudflare/_headers .open-next/assets/_headers",
+    "cf:preview": "npm run cf:build && opennextjs-cloudflare preview",
+    "cf:deploy": "npm run cf:build && opennextjs-cloudflare deploy",
+    "cf:deploy:test": "SITE_NOINDEX=1 npm run cf:build && opennextjs-cloudflare deploy --env test"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "1.21.2",
     "@vercel/blob": "^2.9.0",
     "botid": "^1.5.15",
-    "next": "16.5.1",
+    "next": "16.5.3",
     "pg": "^8.23.1",
     "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
   }
 }
