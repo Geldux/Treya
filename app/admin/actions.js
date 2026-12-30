@@ -1,7 +1,7 @@
 'use server';
 import { revalidatePath, updateTag } from 'next/cache';
 import { redirect } from 'next/navigation';
-import { put, del } from '@vercel/blob';
+import { savePhoto, removePhoto, storageReady } from '@/lib/server/storage';
 import QRCode from 'qrcode';
 import { query, tx, dbConfigured } from '@/lib/server/db';
 import {
@@ -14,6 +14,7 @@ import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
 import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
+import { logError } from '@/lib/server/log';
 const realOnly = () => (testMode() ? '' : ' and not test');
 
 // Every action below checks who is signed in on the server before doing anything.
@@ -30,7 +31,7 @@ const friendly = (e) => {
   if (m.includes('duplicate key') && m.includes('code')) return 'Another offer already uses that code.';
   if (m.includes('duplicate key') && m.includes('email')) return 'Someone with that email already has access.';
   if (m.startsWith('Only the owner') || m.startsWith('Please choose')) return m;
-  console.error(e);
+  logError('admin', e);
   return 'Something went wrong while saving. Please try again.';
 };
 
@@ -43,7 +44,7 @@ export async function loginAction(_prev, form) {
   if (!email || !password) return fail('Enter your email and password.');
   // Bots get the same answer as a wrong password, so they learn nothing.
   if (trippedHoneypot(form)) { await burnTime(password); return fail('That email and password don’t match.'); }
-  if (await looksLikeBot()) return fail('We couldn’t confirm this sign in. Please refresh the page and try again.');
+  if (await looksLikeBot(form)) return fail('We couldn’t confirm this sign in. Please refresh the page and try again.');
   try {
     if (await tooManyAttempts(email)) return fail('Too many tries. Please wait 15 minutes and try again.');
     const { rows } = await query('select id, password_hash, totp_enabled, disabled from admins where email = $1', [email]);
@@ -104,7 +105,7 @@ export async function setupOwnerAction(_prev, form) {
   const email = String(form.get('email') || '').trim().toLowerCase().slice(0, 120);
   const password = String(form.get('password') || '');
   if (trippedHoneypot(form)) return fail('That setup code is not right.');
-  if (await looksLikeBot()) return fail('We couldn’t confirm this request. Please refresh the page and try again.');
+  if (await looksLikeBot(form)) return fail('We couldn’t confirm this request. Please refresh the page and try again.');
   try {
     if (await rateLimited(`setup-ip:${await clientIp()}`, 10, 60)) return fail('Too many tries. Please wait an hour.');
     if (await tooManyAttempts('setup')) return fail('Too many tries. Please wait 15 minutes.');
@@ -372,7 +373,7 @@ export async function usageStats() {
 
 export async function uploadMedia(form) {
   const admin = await requireAdmin();
-  if (!process.env.BLOB_READ_WRITE_TOKEN) return fail('Photo storage is not connected yet.');
+  if (!storageReady()) return fail('Photo storage is not connected yet.');
   const file = form.get('file');
   if (!file || typeof file.arrayBuffer !== 'function') return fail('Choose a photo first.');
   if (file.size > 4 * 1024 * 1024) return fail('That photo is too big. Please use one under 4 MB.');
@@ -381,7 +382,7 @@ export async function uploadMedia(form) {
   if (!kind) return fail('Only JPG, PNG or WebP photos can be uploaded.');
   const name = String(form.get('name') || 'photo').replace(/\.[^.]+$/, '').replace(/[^\w-]+/g, '-').slice(0, 40) || 'photo';
   try {
-    const blob = await put(`treya-media/${name}.${kind[1]}`, buf, { access: 'public', contentType: kind[0], addRandomSuffix: true, cacheControlMaxAge: 31536000 });
+    const blob = await savePhoto(`treya-media/${name}.${kind[1]}`, buf, kind[0]);
     const w = Math.min(20000, Math.max(0, Number(form.get('width')) || 0)) || null;
     const h = Math.min(20000, Math.max(0, Number(form.get('height')) || 0)) || null;
     const { rows } = await query('insert into media (url, pathname, name, width, height, size, created_by) values ($1,$2,$3,$4,$5,$6,$7) returning id, url, name, width, height, size, created_at', [blob.url, blob.pathname, name, w, h, buf.length, admin.email]);
@@ -405,7 +406,7 @@ export async function deleteMedia(id, force = false) {
   const used = await mediaUsage(rows[0].url);
   if (used.length && !force) return { ok: false, used, error: `This photo is used in: ${used.join(', ')}.` };
   try {
-    await del(rows[0].url);
+    await removePhoto(rows[0].url);
     await query('delete from media where id = $1', [id]);
     await audit(admin, 'Deleted photo', rows[0].name);
     return { ok: true };
@@ -618,7 +619,7 @@ export async function updateOrder(id, changes) {
     return { number: o.number, fulfilment: next, restocked: restock };
   });
   if (!out) return fail('Order not found.');
-  if (collected) await afterPaid(id).catch((e) => console.error('Invoice after cash on delivery failed', e?.message));
+  if (collected) await afterPaid(id).catch((e) => logError('invoice after cash on delivery', e));
   await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
   if (out.restocked || soldOut) refreshSite();
   return { ok: true, fulfilment: out.fulfilment, restocked: out.restocked };
@@ -641,7 +642,7 @@ export async function refundOrder(id, rupees, reason) {
   try {
     refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
   } catch (e) {
-    console.error('Refund failed', e?.message);
+    logError('refund', e);
     return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
   }
   const done = Number(refund?.amount) || amount;

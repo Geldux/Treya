@@ -68,21 +68,21 @@ export default function Invoice({ data, back }) {
                 const amount = x.taxable + x.tax;
                 return (
                   <tr key={l.slug}>
-                    <td>{i + 1}</td>
-                    <td className="l">{l.name}{l.size ? `, ${l.size}` : ''}{l.hsn ? <small>HSN {l.hsn}</small> : null}</td>
-                    <td>{l.qty}</td>
-                    <td>{money(l.price * 100)}</td>
-                    <td>{x.discount ? money(x.discount) : '–'}</td>
-                    {gst ? <><td>{money(x.taxable)}</td><td>{x.rate}%</td>{intra ? <><td>{money(Math.floor(x.tax / 2))}</td><td>{money(x.tax - Math.floor(x.tax / 2))}</td></> : <td>{money(x.tax)}</td>}</> : null}
-                    <td>{money(amount)}</td>
+                    <td data-l="#">{i + 1}</td>
+                    <td className="l" data-l="Item">{l.name}{l.size ? `, ${l.size}` : ''}{l.hsn ? <small>HSN {l.hsn}</small> : null}</td>
+                    <td data-l="Qty">{l.qty}</td>
+                    <td data-l="Rate">{money(l.price * 100)}</td>
+                    <td data-l="Discount">{x.discount ? money(x.discount) : '–'}</td>
+                    {gst ? <><td data-l="Taxable value">{money(x.taxable)}</td><td data-l="GST">{x.rate}%</td>{intra ? <><td data-l="CGST">{money(Math.floor(x.tax / 2))}</td><td data-l="SGST">{money(x.tax - Math.floor(x.tax / 2))}</td></> : <td data-l="IGST">{money(x.tax)}</td>}</> : null}
+                    <td data-l="Amount">{money(amount)}</td>
                   </tr>
                 );
               })}
               {o.shipping > 0 && (
                 <tr>
-                  <td>{o.items.length + 1}</td><td className="l">Delivery charges</td><td>1</td><td>{money(o.shipping * 100)}</td><td>–</td>
-                  {gst ? <><td>{money(t.shipping.taxable)}</td><td>{t.shipping.rate}%</td>{intra ? <><td>{money(Math.floor(t.shipping.tax / 2))}</td><td>{money(t.shipping.tax - Math.floor(t.shipping.tax / 2))}</td></> : <td>{money(t.shipping.tax)}</td>}</> : null}
-                  <td>{money(t.shipping.taxable + t.shipping.tax)}</td>
+                  <td data-l="#">{o.items.length + 1}</td><td className="l" data-l="Item">Delivery charges</td><td data-l="Qty">1</td><td data-l="Rate">{money(o.shipping * 100)}</td><td data-l="Discount">–</td>
+                  {gst ? <><td data-l="Taxable value">{money(t.shipping.taxable)}</td><td data-l="GST">{t.shipping.rate}%</td>{intra ? <><td data-l="CGST">{money(Math.floor(t.shipping.tax / 2))}</td><td data-l="SGST">{money(t.shipping.tax - Math.floor(t.shipping.tax / 2))}</td></> : <td data-l="IGST">{money(t.shipping.tax)}</td>}</> : null}
+                  <td data-l="Amount">{money(t.shipping.taxable + t.shipping.tax)}</td>
                 </tr>
               )}
             </tbody>
