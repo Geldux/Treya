@@ -1,5 +1,5 @@
 import { query, dbConfigured } from '@/lib/server/db';
-import { validWebhookSignature, markPaid, markFailed, markRefunded, settlePayment } from '@/lib/server/payments';
+import { validWebhookSignature, markPaid, markFailed, markRefunded, settlePayment, fetchPayment } from '@/lib/server/payments';
 import { logError } from '@/lib/server/log';
 
 // Razorpay calls this address when a payment changes (set it up in Razorpay › Webhooks).
@@ -20,8 +20,19 @@ export async function POST(request) {
   const event = String(body?.event || '');
   const eventId = String(request.headers.get('x-razorpay-event-id') || '').slice(0, 100);
   if (eventId) {
-    const ins = await query('insert into payment_events (event_id, event) values ($1, $2) on conflict do nothing', [eventId, event]);
-    if (ins.rowCount === 0) return ok('duplicate');
+    // Hold the event for two minutes. It is marked done only after its work is saved, so if the
+    // server stops half way, a retry from Razorpay does the work.
+    const claim = await query(
+      `insert into payment_events (event_id, event, lease_until) values ($1, $2, now() + interval '2 minutes')
+       on conflict (event_id) do update set lease_until = now() + interval '2 minutes'
+         where payment_events.processed_at is null and payment_events.lease_until < now()
+       returning event_id`, [eventId, event]);
+    if (claim.rowCount === 0) {
+      const { rows } = await query('select processed_at, lease_until from payment_events where event_id = $1', [eventId]);
+      // Events saved before this had neither value; they were handled.
+      if (!rows[0] || rows[0].processed_at || !rows[0].lease_until) return ok('duplicate');
+      return new Response('busy, try again', { status: 503 });
+    }
   }
 
   try {
@@ -43,16 +54,22 @@ export async function POST(request) {
     } else if (event === 'refund.processed' || event === 'refund.created') {
       const refund = body?.payload?.refund?.entity;
       if (refund?.payment_id && event === 'refund.processed') {
-        const p = body?.payload?.payment?.entity;
-        await markRefunded(refund.payment_id, p?.amount_refunded ?? refund.amount);
+        // The total refunded so far, not the size of this one refund.
+        let total = body?.payload?.payment?.entity?.amount_refunded;
+        if (!(total > 0)) {
+          const { rows } = await query('select 1 from orders where razorpay_payment_id = $1', [refund.payment_id]);
+          if (rows.length) total = (await fetchPayment(refund.payment_id)).amount_refunded;
+        }
+        await markRefunded(refund.payment_id, total);
       }
     }
+    if (eventId) await query('update payment_events set processed_at = now(), lease_until = null where event_id = $1', [eventId]);
     await query("delete from payment_events where received_at < now() - interval '30 days'").catch(() => {});
     return ok();
   } catch (e) {
     logError('razorpay webhook', e);
-    // Let Razorpay retry: forget the event so the retry is processed.
-    if (eventId) await query('delete from payment_events where event_id = $1', [eventId]).catch(() => {});
+    // Let Razorpay retry: release the hold so the retry is processed.
+    if (eventId) await query("update payment_events set lease_until = now() - interval '1 second' where event_id = $1 and processed_at is null", [eventId]).catch(() => {});
     return new Response('error', { status: 500 });
   }
 }

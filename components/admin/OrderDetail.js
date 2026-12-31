@@ -53,7 +53,7 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
     const r = await refundOrder(order.id, amt, refundReason).catch(() => ({ ok: false, error: 'Could not reach the server. Check your connection, then look in Razorpay before trying again.' }));
     setBusy(false);
     setRefundMsg(r.ok ? { text: `Refund of ${rupees(r.refunded / 100)} sent to Razorpay. It usually reaches the customer in 5 to 7 working days.` } : { error: true, text: r.error });
-    if (r.ok) router.refresh();
+    router.refresh();
   };
   const waText = () => {
     const lines = now === 'delivered'
@@ -80,6 +80,12 @@ export default function OrderDetail({ order, testMode, isOwner, paymentsOn, site
       </div>
       <p className="a-sub"><em className={`a-pill${tone ? ` a-pill--${tone}` : ''}`}>{label}</em>{paid && <em className="a-pill">{FULFIL[now]}</em>}{order.test && <em className="a-pill">Test order, no real money</em>} Placed {when(order.created_at)}</p>
       {order.failure_reason && !paid && <p className="a-notice">{order.failure_reason}</p>}
+      {order.inventory_review && (
+        <div className="a-notice">
+          <b>Check stock before you pack this order</b>
+          <p>It was paid for, but there was not enough stock left. Add stock, or refund the customer.</p>
+        </div>
+      )}
       {cod && now !== 'delivered' && now !== 'cancelled' && Array.isArray(order.risk) && order.risk.length > 0 && (
         <div className="a-notice">
           <b>Check this order before you ship it</b>
