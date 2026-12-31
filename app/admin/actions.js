@@ -13,7 +13,7 @@ import { withDefaults, rowToProduct, rowToOffer, SITE_TAG } from '@/lib/server/c
 import { DOCS, PRODUCT_FIELDS, OFFER_FIELDS } from '@/lib/admin/schemas';
 import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
-import { refundPayment, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
+import { refundPayment, fetchPayment, markRefunded, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
 import { logError } from '@/lib/server/log';
 const realOnly = () => (testMode() ? '' : ' and not test');
 
@@ -550,7 +550,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   await requireAdmin();
   const where = [];
   const args = [];
-  if (filter === 'to-ship') where.push("status in ('paid', 'cod') and fulfilment in ('new', 'packed')");
+  if (filter === 'to-ship') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed')");
   else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped'");
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
@@ -560,7 +560,7 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   }
   args.push(Math.max(0, Math.min(1_000_000, Number(offset) || 0)));
   const { rows } = await query(
-    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test, risk
+    `select id, number, status, fulfilment, customer->>'name' as name, customer->>'city' as city, total, created_at, paid_at, test, risk, inventory_review
        from orders ${where.length ? `where ${where.join(' and ')}` : ''} order by created_at desc limit 100 offset $${args.length}`, args);
   return rows;
 }
@@ -596,7 +596,7 @@ export async function updateOrder(id, changes) {
   let soldOut = false;
   let collected = false;
   const out = await tx(async (c) => {
-    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken from orders where id = $1 for update', [id]);
+    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken, stock_lines from orders where id = $1 for update', [id]);
     const o = rows[0];
     if (!o) return null;
     const paid = o.status === 'paid' || o.status === 'partially_refunded' || o.status === 'cod';
@@ -612,6 +612,7 @@ export async function updateOrder(id, changes) {
     }
     await c.query(
       `update orders set fulfilment = $2, note = $3, courier = $4, tracking_number = $5, tracking_url = $6,
+              inventory_review = inventory_review and not ($2 <> fulfilment and $2 in ('packed', 'shipped', 'delivered', 'cancelled')),
               packed_at = case when $2 in ('packed', 'shipped', 'delivered') then coalesce(packed_at, now()) else packed_at end,
               shipped_at = case when $2 in ('shipped', 'delivered') then coalesce(shipped_at, now()) else shipped_at end,
               delivered_at = case when $2 = 'delivered' then coalesce(delivered_at, now()) else delivered_at end, updated_at = now()
@@ -636,22 +637,42 @@ export async function refundOrder(id, rupees, reason) {
   const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id from orders where id = $1', [id]);
   const o = rows[0];
   if (!o || !o.razorpay_payment_id || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
-  const left = o.amount_paise - o.refunded_paise;
-  if (!(amount >= 100) || amount > left) return fail(`Enter an amount between ₹ 1 and ₹ ${(left / 100).toLocaleString('en-IN')}.`);
-  let refund;
+  // One refund at a time for an order. The hold ends by itself after two minutes.
+  const hold = await query("update orders set refund_lock_until = now() + interval '2 minutes' where id = $1 and (refund_lock_until is null or refund_lock_until < now()) returning id", [id]);
+  if (!hold.rowCount) return fail('A refund for this order is already being made. Wait two minutes, then check the amount refunded.');
+  let keepHold = false;
   try {
-    refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
-  } catch (e) {
-    logError('refund', e);
-    return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+    // Ask Razorpay what is already refunded, so a refund made there, or one whose answer was
+    // lost, is not sent a second time.
+    let before;
+    try {
+      before = Number((await fetchPayment(o.razorpay_payment_id)).amount_refunded) || 0;
+    } catch (e) {
+      logError('refund check', e);
+      return fail('Could not reach Razorpay, so no refund was sent. Please try again.');
+    }
+    if (before > o.refunded_paise) {
+      await markRefunded(o.razorpay_payment_id, before);
+      return fail(`Razorpay shows ₹ ${(before / 100).toLocaleString('en-IN')} already refunded on this order. Nothing new was sent. Check the amount, then try again.`);
+    }
+    const left = o.amount_paise - o.refunded_paise;
+    if (!(amount >= 100) || amount > left) return fail(`Enter an amount between ₹ 1 and ₹ ${(left / 100).toLocaleString('en-IN')}.`);
+    let refund;
+    try {
+      refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
+    } catch (e) {
+      logError('refund', e);
+      if (e?.status >= 400 && e.status < 500) return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+      keepHold = true;
+      return fail('Razorpay did not answer, so the refund may or may not have gone through. Check the Razorpay dashboard before trying again.');
+    }
+    const done = Number(refund?.amount) || amount;
+    await markRefunded(o.razorpay_payment_id, o.refunded_paise + done, { log: false });
+    await audit(admin, 'Refunded order', `${o.number} · ₹ ${(done / 100).toLocaleString('en-IN')}`, { refund: String(refund?.id || '').slice(0, 40), reason: oneLine(reason, 200) });
+    return { ok: true, refunded: done };
+  } finally {
+    if (!keepHold) await query('update orders set refund_lock_until = null where id = $1', [id]).catch((e) => logError('refund hold', e));
   }
-  const done = Number(refund?.amount) || amount;
-  await query(
-    `update orders set refunded_paise = least(amount_paise, refunded_paise + $2),
-            status = case when refunded_paise + $2 >= amount_paise then 'refunded' else 'partially_refunded' end, updated_at = now()
-      where id = $1`, [id, done]);
-  await audit(admin, 'Refunded order', `${o.number} · ₹ ${(done / 100).toLocaleString('en-IN')}`, { refund: String(refund?.id || '').slice(0, 40), reason: oneLine(reason, 200) });
-  return { ok: true, refunded: done };
 }
 
 // People who have paid for an order, grouped by mobile number.
@@ -680,7 +701,7 @@ export async function listCustomers(search = '', offset = 0) {
 export async function orderStats() {
   await requireAdmin();
   const { rows } = await query(`select
-      count(*) filter (where status in ('paid', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
+      count(*) filter (where status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
       count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
       coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);

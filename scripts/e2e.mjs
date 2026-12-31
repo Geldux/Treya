@@ -241,6 +241,68 @@ try {
   const audit = await q("select count(*)::int as n from treya_site.audit_log where action = 'Refunded order'");
   check('Refunds are in the activity log', audit[0].n === 2, `${audit[0].n} entries`);
 
+  // A paid order to try refunds and stock on.
+  const paidOrder = async (phone, qty = 1) => {
+    const x = await action('startCheckout', [{ items: [{ slug: 'shampoo', qty }], couponCode: '', customer: { ...customer, phone }, company_site: '' }], '/checkout/');
+    const rzId = x.value?.razorpayOrderId;
+    const row = (await q('select id, amount_paise from treya_site.orders where razorpay_order_id = $1', [rzId]))[0];
+    const pid = `pay_${crypto.randomBytes(7).toString('hex')}`;
+    rz.payments.set(pid, { id: pid, order_id: rzId, amount: row.amount_paise, currency: 'INR', status: 'captured', method: 'upi', amount_refunded: 0 });
+    const event = { event: 'payment.captured', payload: { payment: { entity: rz.payments.get(pid) } } };
+    return { ...row, rz: rzId, pid, event };
+  };
+  const row = async (id) => (await q('select status, refunded_paise, stock_taken, inventory_review from treya_site.orders where id = $1', [id]))[0];
+  const stockNow = async () => (await q("select (data->>'stock')::int as s from treya_site.products where slug = 'shampoo'"))[0].s;
+  await db.query("update treya_site.products set data = data || '{\"trackStock\": true, \"stock\": 10, \"inStock\": true}'::jsonb where slug = 'shampoo'");
+
+  const a = await paidOrder('9000000008');
+  await hook(a.event, 'evt_a_paid');
+  rz.payments.get(a.pid).amount_refunded = 10000; // refunded in the Razorpay dashboard, notice not yet received
+  let sent = rz.refunds.length;
+  r = await action('refundOrder', [a.id, 100, 'Again'], '/admin/orders/');
+  let now = await row(a.id);
+  check('A refund already made at Razorpay is not sent again', Boolean(r.value?.error) && rz.refunds.length === sent && now.refunded_paise === 10000 && now.status === 'partially_refunded', `${r.value?.error} ${now.refunded_paise}`);
+  const toShip = await action('listOrders', ['to-ship', ''], '/admin/orders/');
+  check('A partly refunded order stays in the packing list', Array.isArray(toShip.value) && toShip.value.some((o) => o.id === a.id));
+  sent = rz.refunds.length;
+  const twice = await Promise.all([1, 2].map(() => action('refundOrder', [a.id, 50, 'Double click'], '/admin/orders/')));
+  now = await row(a.id);
+  check('Two refunds at the same moment send one', rz.refunds.length === sent + 1 && twice.filter((x) => x.value?.ok).length === 1 && now.refunded_paise === 15000, `${rz.refunds.length - sent} sent, ${now.refunded_paise}`);
+  const notice = (total) => ({ event: 'refund.processed', payload: { refund: { entity: { id: 'rfnd_x', payment_id: a.pid, amount: 5000 } }, payment: { entity: { ...rz.payments.get(a.pid), amount_refunded: total } } } });
+  await hook(notice(15000), 'evt_a_ref2');
+  await hook(notice(10000), 'evt_a_ref1');
+  now = await row(a.id);
+  check('Late refund notices neither add twice nor lower the total', now.refunded_paise === 15000, `${now.refunded_paise}`);
+  r = await action('refundOrder', [a.id, 10, 'After'], '/admin/orders/');
+  check('The next refund still works', r.value?.ok && (await row(a.id)).refunded_paise === 16000, r.value?.error);
+
+  // A webhook held by a server that stopped half way.
+  const b = await paidOrder('9000000009');
+  await db.query("insert into treya_site.payment_events (event_id, event, lease_until) values ('evt_b', 'payment.captured', now() + interval '2 minutes')");
+  h = await hook(b.event, 'evt_b');
+  check('An event still being worked on is asked for again later', h.status === 503 && (await row(b.id)).status === 'pending', `${h.status}`);
+  await db.query("update treya_site.payment_events set lease_until = now() - interval '1 second' where event_id = 'evt_b'");
+  h = await hook(b.event, 'evt_b');
+  check('An event left unfinished is done on the retry', h.status === 200 && (await row(b.id)).status === 'paid', `${h.status}`);
+  h = await hook(b.event, 'evt_b');
+  check('A finished event is not done again', h.text === 'duplicate', h.text);
+  await db.query("insert into treya_site.payment_events (event_id, event) values ('evt_old', 'payment.captured')");
+  h = await hook(b.event, 'evt_old');
+  check('Events saved before this change stay done', h.text === 'duplicate', h.text);
+
+  // Two people pay for the last one.
+  const c1 = await paidOrder('9000000010');
+  const c2 = await paidOrder('9000000011');
+  await db.query("update treya_site.products set data = data || '{\"stock\": 1}'::jsonb where slug = 'shampoo'");
+  await hook(c1.event, 'evt_c1');
+  await hook(c2.event, 'evt_c2');
+  const first = await row(c1.id); const second = await row(c2.id);
+  check('A paid order with no stock left is kept and marked', first.status === 'paid' && !first.inventory_review && second.status === 'paid' && second.inventory_review && (await stockNow()) === 0);
+  await action('updateOrder', [c2.id, { fulfilment: 'cancelled', note: '' }], '/admin/orders/');
+  check('Cancelling a short order does not invent stock', (await stockNow()) === 0 && !(await row(c2.id)).inventory_review, `stock ${await stockNow()}`);
+  await action('updateOrder', [c1.id, { fulfilment: 'cancelled', note: '' }], '/admin/orders/');
+  check('Cancelling a filled order returns its stock', (await stockNow()) === 1, `stock ${await stockNow()}`);
+
   // Editors can't refund
   await db.query("insert into treya_site.admins (email, name, role, password_hash) select 'editor@example.test', 'Editor', 'editor', password_hash from treya_site.admins where email = $1", [email]);
   const ownerCookie = cookie; cookie = '';
