@@ -85,6 +85,6 @@ Shown with a yellow "Sample" tag on the site (switch tags off in `lib/site.js` o
 - Hero numbers.
 - Customer stories, reviews and the three hero stats are demo content with names and numbers made up for now, and each keeps a "Sample" badge. Before launch, use only real customers' words, with their consent, and real figures.
 - Prices are demo prices (MRP and selling price) for six products and two kits, along with product names, sizes and descriptions in `lib/data.js`.
-- Phone, WhatsApp link and social links in `lib/site.js`. Each stays hidden on the site until it is filled in. Contact email is info@treya.com. Confirm the company name and address.
+- Phone, WhatsApp link and social links in `lib/site.js`. Each stays hidden on the site until it is filled in. Contact email is info@treya.store. Confirm the company name and address.
 - Money back, privacy, terms and return policy wording in `lib/pages.js`.
 - Payments and order handling (not built).

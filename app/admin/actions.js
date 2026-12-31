@@ -15,7 +15,7 @@ import { sanitize } from '@/lib/admin/sanitize';
 import { looksLikeBot, trippedHoneypot, rateLimited, clientIp } from '@/lib/server/guard';
 import { refundPayment, fetchPayment, markRefunded, takeStock, returnStock, paymentsConfigured, testMode, afterPaid } from '@/lib/server/payments';
 import { logError } from '@/lib/server/log';
-const realOnly = () => (testMode() ? '' : ' and not test');
+const realOnly = () => ' and not test';
 
 // Every action below checks who is signed in on the server before doing anything.
 // Nothing a browser sends is trusted: values are cleaned against the field lists first.
@@ -550,8 +550,8 @@ export async function listOrders(filter = 'paid', search = '', offset = 0) {
   await requireAdmin();
   const where = [];
   const args = [];
-  if (filter === 'to-ship') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed')");
-  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped'");
+  if (filter === 'to-ship') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed') and not test");
+  else if (filter === 'on-the-way') where.push("status in ('paid', 'partially_refunded', 'cod') and fulfilment = 'shipped' and not test");
   else if (ORDER_STATUSES.includes(filter)) { args.push(filter); where.push(`status = $${args.length}`); }
   const s = String(search || '').trim().slice(0, 60);
   if (s) {
@@ -596,11 +596,12 @@ export async function updateOrder(id, changes) {
   let soldOut = false;
   let collected = false;
   const out = await tx(async (c) => {
-    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken, stock_lines from orders where id = $1 for update', [id]);
+    const { rows } = await c.query('select id, number, status, fulfilment, items, stock_taken, stock_lines, test from orders where id = $1 for update', [id]);
     const o = rows[0];
     if (!o) return null;
     const paid = o.status === 'paid' || o.status === 'partially_refunded' || o.status === 'cod';
     const next = fulfilment && paid ? fulfilment : o.fulfilment;
+    if (o.test && ['packed', 'shipped'].includes(next) && !['packed','shipped'].includes(o.fulfilment)) return { testShipping: true };
     // Cancelling puts the items back on the stock count; undoing a cancel takes them again.
     const restock = next === 'cancelled' && o.fulfilment !== 'cancelled' && o.stock_taken;
     if (restock) await returnStock(c, o);
@@ -620,6 +621,7 @@ export async function updateOrder(id, changes) {
     return { number: o.number, fulfilment: next, restocked: restock };
   });
   if (!out) return fail('Order not found.');
+  if (out.testShipping) return fail('Test orders cannot be sent to customers.');
   if (collected) await afterPaid(id).catch((e) => logError('invoice after cash on delivery', e));
   await audit(admin, 'Updated order', `${out.number} · ${out.fulfilment}${collected ? ' · cash collected' : ''}`);
   if (out.restocked || soldOut) refreshSite();
@@ -634,14 +636,17 @@ export async function refundOrder(id, rupees, reason) {
   if (!paymentsConfigured()) return fail('Razorpay is not connected, so refunds can only be made in the Razorpay dashboard.');
   if (await rateLimited(`refund:${admin.id}`, 10, 15)) return fail('Too many refunds in a short time. Please wait a few minutes.');
   const amount = Math.round(Number(rupees) * 100);
-  const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id from orders where id = $1', [id]);
-  const o = rows[0];
-  if (!o || !o.razorpay_payment_id || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
+  const { rows } = await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id, test from orders where id = $1', [id]);
+  let o = rows[0];
+  if (!o || o.test !== testMode() || !o.razorpay_payment_id || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
   // One refund at a time for an order. The hold ends by itself after two minutes.
   const hold = await query("update orders set refund_lock_until = now() + interval '2 minutes' where id = $1 and (refund_lock_until is null or refund_lock_until < now()) returning id", [id]);
   if (!hold.rowCount) return fail('A refund for this order is already being made. Wait two minutes, then check the amount refunded.');
   let keepHold = false;
   try {
+    o = (await query('select number, status, amount_paise, refunded_paise, razorpay_payment_id, test, refund_pending_total from orders where id = $1', [id])).rows[0];
+    if (!o || !['paid', 'partially_refunded'].includes(o.status)) return fail('Only paid orders can be refunded.');
+    if (o.refund_pending_total != null) return fail('An earlier refund is pending or its outcome is unknown. Check Razorpay and wait for the processed webhook; do not send another refund.');
     // Ask Razorpay what is already refunded, so a refund made there, or one whose answer was
     // lost, is not sent a second time.
     let before;
@@ -658,15 +663,25 @@ export async function refundOrder(id, rupees, reason) {
     const left = o.amount_paise - o.refunded_paise;
     if (!(amount >= 100) || amount > left) return fail(`Enter an amount between ₹ 1 and ₹ ${(left / 100).toLocaleString('en-IN')}.`);
     let refund;
+    // Persist the reservation before sending money; a crash or timeout cannot permit a duplicate.
+    const reservation = await query('update orders set refund_pending_total = $2 where id = $1 and refund_pending_total is null and refunded_paise = $3 returning id', [id, o.refunded_paise + amount, o.refunded_paise]);
+    if (!reservation.rowCount) return fail('The order changed. Refresh it and check the refund amount.');
     try {
       refund = await refundPayment(o.razorpay_payment_id, amount, { treya_order: o.number, reason: oneLine(reason, 200) || 'Refund' });
     } catch (e) {
       logError('refund', e);
-      if (e?.status >= 400 && e.status < 500) return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+      if (e?.status === 400 || e?.status === 401 || e?.status === 403 || e?.status === 404) {
+        await query('update orders set refund_pending_total = null where id = $1 and refund_pending_total = $2', [id, o.refunded_paise + amount]);
+        return fail(`Razorpay did not accept the refund: ${String(e?.data?.error?.description || 'please try again or use the Razorpay dashboard').slice(0, 200)}`);
+      }
       keepHold = true;
       return fail('Razorpay did not answer, so the refund may or may not have gone through. Check the Razorpay dashboard before trying again.');
     }
-    const done = Number(refund?.amount) || amount;
+    const done = Number(refund?.amount);
+    if (refund?.status !== 'processed' || done !== amount) {
+      await audit(admin, 'Refund awaiting confirmation', o.number, { refund: String(refund?.id || '').slice(0, 40) });
+      return fail('Refund submitted; Razorpay has not confirmed processing yet. Do not retry. Check the dashboard and wait for the webhook.');
+    }
     await markRefunded(o.razorpay_payment_id, o.refunded_paise + done, { log: false });
     await audit(admin, 'Refunded order', `${o.number} · ₹ ${(done / 100).toLocaleString('en-IN')}`, { refund: String(refund?.id || '').slice(0, 40), reason: oneLine(reason, 200) });
     return { ok: true, refunded: done };
@@ -701,7 +716,7 @@ export async function listCustomers(search = '', offset = 0) {
 export async function orderStats() {
   await requireAdmin();
   const { rows } = await query(`select
-      count(*) filter (where status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed'))::int as to_ship,
+      count(*) filter (where status in ('paid', 'partially_refunded', 'cod') and fulfilment in ('new', 'packed') and not test)::int as to_ship,
       count(*) filter (where status = 'paid' and paid_at > now() - interval '1 day')::int as today,
       coalesce(sum(total) filter (where status in ('paid', 'partially_refunded') and paid_at > date_trunc('month', now())${realOnly()}), 0)::int as month_sales
     from orders`);

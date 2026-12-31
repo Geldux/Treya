@@ -12,6 +12,7 @@ import { createHash } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { mkdirSync, writeFileSync, readdirSync, existsSync, statSync, linkSync, copyFileSync, rmSync, renameSync, chmodSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { isBlobUrl } from '../lib/media-hosts.js';
 import { connect, SCHEMA, SKIP } from './db-connect.mjs';
 
 const BACKUP_DIR = resolve(process.env.BACKUP_DIR || '');
@@ -80,8 +81,38 @@ if (src && existsSync(src)) {
   }
 }
 
+// Preserve legacy Vercel images referenced anywhere in the saved data. Never follow redirects
+// or fetch arbitrary hosts from the database. A failed download fails the backup rather than
+// silently advertising a complete copy; the previous successful backup remains untouched.
+const blobUrls = new Set();
+function walk(value) {
+  if (typeof value === 'string') {
+    for (const url of value.match(/https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/[\w./%-]+/gi) || []) {
+      if (isBlobUrl(url)) blobUrls.add(url);
+    }
+  } else if (Array.isArray(value)) value.forEach(walk);
+  else if (value && typeof value === 'object') Object.values(value).forEach(walk);
+}
+walk(tables);
+const blobPhotos = [];
+if (blobUrls.size) mkdirSync(join(work, 'blob-photos'), { mode: 0o700 });
+for (const url of blobUrls) {
+  const r = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
+  if (!r.ok || !/^image\//i.test(r.headers.get('content-type') || '')) throw new Error('A legacy Blob photo could not be backed up: ' + url);
+  const chunks = []; let bytes = 0;
+  for await (const chunk of r.body) {
+    bytes += chunk.length;
+    if (bytes > 15_000_000) throw new Error('Legacy Blob photo exceeds backup size limit');
+    chunks.push(chunk);
+  }
+  const buf = Buffer.concat(chunks);
+  const sha256 = createHash('sha256').update(buf).digest('hex');
+  const file = sha256 + (new URL(url).pathname.match(/\.(webp|png|jpe?g|gif|avif)$/i)?.[0] || '.img');
+  writeFileSync(join(work, 'blob-photos', file), buf, { mode: 0o600 });
+  blobPhotos.push({ url, file, bytes, sha256 });
+}
 const counts = Object.fromEntries(Object.entries(tables).map(([t, r]) => [t, r.length]));
-const manifest = { name, made: new Date().toISOString(), counts, photos, photoBytes, databaseSha256: createHash('sha256').update(db).digest('hex') };
+const manifest = { name, made: new Date().toISOString(), counts, photos, photoBytes, blobPhotos, databaseSha256: createHash('sha256').update(db).digest('hex') };
 writeFileSync(join(work, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
 renameSync(work, join(BACKUP_DIR, name));
 chmodSync(join(BACKUP_DIR, name), 0o700);

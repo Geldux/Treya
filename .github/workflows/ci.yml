@@ -52,6 +52,5 @@ jobs:
       - name: Show the results on the run page
         if: always()
         run: cat e2e-report.md backup-report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
-      - name: Known security problems in packages (report only)
+      - name: Block high-severity dependency findings
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true

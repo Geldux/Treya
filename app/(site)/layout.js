@@ -14,7 +14,7 @@ import { paymentsConfigured } from '@/lib/server/payments';
 // Pages are built once and kept ready; a save in the admin panel refreshes them at once.
 // They also refresh themselves every hour as a safety net. Scheduled offers and promo
 // lines don't need this: the browser checks their start and end times.
-export const revalidate = 3600;
+export const dynamic = 'force-dynamic';
 
 // Runs before the page is drawn, so a dark mode visitor never sees a white flash. A choice
 // made with the header switch wins; otherwise the phone or computer setting is used.

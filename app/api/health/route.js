@@ -14,5 +14,6 @@ export async function GET() {
       db = 'down';
     }
   }
-  return Response.json({ ok: db !== 'down', db }, { status: db === 'down' ? 503 : 200, headers: { 'Cache-Control': 'no-store' } });
+  const healthy = db === 'ok' || (db === 'none' && process.env.TREYA_REQUIRE_DB !== '1');
+  return Response.json({ ok: healthy, db }, { status: healthy ? 200 : 503, headers: { 'Cache-Control': 'no-store' } });
 }

@@ -15,7 +15,7 @@
     "restore": "node scripts/restore.mjs"
   },
   "dependencies": {
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "3.0.1",
     "botid": "^1.5.15",
     "next": "16.5.3",
     "pg": "^8.23.1",
@@ -26,6 +26,6 @@
     "sharp": "^0.35.6"
   },
   "engines": {
-    "node": ">=20.9"
+    "node": ">=22.0.0"
   }
 }
