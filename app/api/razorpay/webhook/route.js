@@ -1,5 +1,5 @@
 import { query, dbConfigured } from '@/lib/server/db';
-import { validWebhookSignature, markPaid, markFailed, markRefunded, settlePayment, fetchPayment } from '@/lib/server/payments';
+import { validWebhookSignature, paymentsConfigured, markPaid, markFailed, markRefunded, settlePayment, fetchPayment } from '@/lib/server/payments';
 import { logError } from '@/lib/server/log';
 
 // Razorpay calls this address when a payment changes (set it up in Razorpay › Webhooks).
@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic';
 const ok = (body = 'ok') => new Response(body, { status: 200, headers: { 'Cache-Control': 'no-store' } });
 
 export async function POST(request) {
-  if (!dbConfigured()) return new Response('not ready', { status: 503 });
+  if (!dbConfigured() || !paymentsConfigured()) return new Response('not ready', { status: 503 });
   const raw = await request.text();
   if (raw.length > 200_000) return new Response('too large', { status: 413 });
   if (!validWebhookSignature(raw, request.headers.get('x-razorpay-signature'))) return new Response('bad signature', { status: 401 });

@@ -49,7 +49,7 @@ const mock = createServer(async (req, res) => {
     if (!p) return send(404, { error: { description: 'no payment' } });
     if (p.amount_refunded + data.amount > p.amount) return send(400, { error: { description: 'too much' } });
     p.amount_refunded += data.amount;
-    const r = { id: `rfnd_${crypto.randomBytes(6).toString('hex')}`, amount: data.amount, payment_id: p.id };
+    const r = { id: `rfnd_${crypto.randomBytes(6).toString('hex')}`, amount: data.amount, payment_id: p.id, status: 'processed' };
     rz.refunds.push(r); return send(200, r);
   }
   send(404, { error: { description: 'unknown' } });
@@ -71,7 +71,7 @@ const base = `http://127.0.0.1:${port}`;
 const env = {
   ...process.env, PORT: String(port), BIND_HOST: '127.0.0.1', UPLOAD_DIR, DATABASE_URL_UNPOOLED: DB,
   ADMIN_SETUP_CODE: SETUP_CODE, RAZORPAY_KEY_ID: KEY_ID, RAZORPAY_KEY_SECRET: KEY_SECRET,
-  RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET, RAZORPAY_API_URL: RZ_URL,
+  RAZORPAY_WEBHOOK_SECRET: WEBHOOK_SECRET, RAZORPAY_API_URL: RZ_URL, TREYA_TEST_STOCK: '1',
 };
 let server; let log = '';
 async function startServer() {
@@ -263,7 +263,7 @@ try {
   let now = await row(a.id);
   check('A refund already made at Razorpay is not sent again', Boolean(r.value?.error) && rz.refunds.length === sent && now.refunded_paise === 10000 && now.status === 'partially_refunded', `${r.value?.error} ${now.refunded_paise}`);
   const toShip = await action('listOrders', ['to-ship', ''], '/admin/orders/');
-  check('A partly refunded order stays in the packing list', Array.isArray(toShip.value) && toShip.value.some((o) => o.id === a.id));
+  check('Test orders do not appear in real packing lists', Array.isArray(toShip.value) && !toShip.value.some((o) => o.id === a.id));
   sent = rz.refunds.length;
   const twice = await Promise.all([1, 2].map(() => action('refundOrder', [a.id, 50, 'Double click'], '/admin/orders/')));
   now = await row(a.id);
@@ -318,6 +318,18 @@ try {
   const won = rush.filter((x) => x.value?.ok).length;
   const rushLeft = (await q("select (data->>'stock')::int as s from treya_site.products where slug = 'conditioner'"))[0].s;
   check('20 shoppers at once for 5 items: exactly 5 orders go through', won === 5 && rushLeft === 0, `${won} orders, stock ${rushLeft}`);
+
+  // The normal test gateway configuration must never reserve live stock or create real COD orders.
+  await stopServer();
+  env.TREYA_TEST_STOCK = '0';
+  await startServer();
+  await db.query("update treya_site.products set data = data || '{\"stock\": 5}'::jsonb where slug = 'shampoo'");
+  const isolated = await paidOrder('9000000051');
+  await hook(isolated.event, 'evt_isolated');
+  check('Test payment preserves real stock', (await row(isolated.id)).status === 'paid' && !(await row(isolated.id)).stock_taken && (await stockNow()) === 5);
+  r = await action('placeCodOrder', [{ items: [{ slug: 'shampoo', qty: 1 }], couponCode: '', customer: { ...customer, phone: '9000000052' }, company_site: '' }], '/checkout/');
+  const testCod = (await q('select test, stock_taken from treya_site.orders where number = $1', [r.value?.number]))[0];
+  check('Test COD is marked test and preserves stock', testCod?.test && !testCod.stock_taken && (await stockNow()) === 5);
 
   // Delete the uploaded photo
   const mediaId = (await q('select id from treya_site.media where url = $1', [url]))[0]?.id;

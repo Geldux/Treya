@@ -18,7 +18,7 @@ export async function GET() {
             (array_agg(customer->>'city' order by created_at desc))[1] as city,
             (array_agg(customer->>'state' order by created_at desc))[1] as state,
             count(*)::int as orders, sum(total - refunded_paise / 100)::int as spent, min(paid_at) as first_order, max(paid_at) as last_order
-       from orders where status in ('paid', 'partially_refunded', 'refunded')
+       from orders where status in ('paid', 'partially_refunded', 'refunded') and not test
       group by customer->>'phone' order by max(paid_at) desc limit 20000`);
   const head = ['Name', 'Phone', 'Email', 'City', 'State', 'Orders', 'Spent', 'First order', 'Last order'];
   const lines = rows.map((r) => [r.name, r.phone, r.email, r.city, r.state, r.orders, r.spent, r.first_order?.toISOString(), r.last_order?.toISOString()].map(cell).join(','));

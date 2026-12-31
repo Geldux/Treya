@@ -5,7 +5,7 @@ name: Build for the Node.js host
 # to start `node app.js`. Runs only when started by hand (Actions, this workflow, Run).
 #
 # Needs, in the repository's settings (Secrets and variables, Actions):
-#   secret   DATABASE_URL_UNPOOLED   so pages are built with the live content
+#   No production database credentials are needed; content is read at runtime.
 #   variable NEXT_PUBLIC_SITE_URL    for example https://treya.store
 #   variable NEXT_PUBLIC_TURNSTILE_SITE_KEY  (optional)
 
@@ -32,9 +32,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
+      - name: Verify public domain
+        env:
+          SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
+        run: test "$SITE_URL" = https://treya.store
       - run: npm run build:node
         env:
-          DATABASE_URL_UNPOOLED: ${{ secrets.DATABASE_URL_UNPOOLED }}
           NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL }}
           NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.NEXT_PUBLIC_TURNSTILE_SITE_KEY }}
       - run: npm run smoke
