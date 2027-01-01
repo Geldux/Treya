@@ -1,5 +1,10 @@
 # Treya: production hosting and deployment plan
 
+> **Update, 2 January 2027:** the host is now **Hostinger** (a paid Node.js plan, not bought yet), not
+> MilesWeb. Treya was built and test paid on Hostinger's free plan. Where this file says MilesWeb,
+> read it as the earlier plan. Photos across a redeploy, the daily backup and the payment webhook
+> still need to be proven on Hostinger before real payments are taken.
+
 Agreed on 29 December 2026. The ₹3,526 plan below is the preferred choice, not yet a verified
 production environment. The remaining hosting compatibility questions in section 2 must be
 answered before it is bought.

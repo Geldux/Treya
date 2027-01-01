@@ -1,5 +1,10 @@
 # Treya: where things stand and what comes next
 
+> **Update, 2 January 2027:** the host is now **Hostinger** (a paid Node.js plan, not bought yet), not
+> MilesWeb. Treya was built and test paid on Hostinger's free plan. Where this file says MilesWeb,
+> read it as the earlier plan. Photos across a redeploy, the daily backup and the payment webhook
+> still need to be proven on Hostinger before real payments are taken.
+
 Last updated: 29 December 2026. Keep this file current: anyone picking the work up should be able
 to continue from this file and `docs/plan.md` alone.
 

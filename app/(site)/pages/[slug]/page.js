@@ -3,20 +3,24 @@ import Breadcrumbs from '@/components/Breadcrumbs';
 import SmartLink from '@/components/SmartLink';
 import { getSite, getPublishedSite } from '@/lib/server/content';
 import { pic } from '@/lib/image';
+import { fillPage } from '@/lib/policy';
 
 export async function generateStaticParams() { return (await getPublishedSite()).pages.list.filter((p) => p.slug !== 'faq' && !p.isDraft).map((p) => ({ slug: p.slug })); }
 export async function generateMetadata({ params }) {
   const { slug } = await params;
-  const p = (await getSite()).pages.list.find((x) => x.slug === slug);
-  return p && (!p.isDraft || (await getSite()).preview) ? { title: p.title, description: String(p.intro || '').slice(0, 160) || undefined, alternates: { canonical: `/pages/${p.slug}/` } } : {};
+  const site = await getSite();
+  const found = site.pages.list.find((x) => x.slug === slug);
+  const p = found && fillPage(found, site.settings);
+  return p && (!p.isDraft || site.preview) ? { title: p.title, description: String(p.intro || '').slice(0, 160) || undefined, alternates: { canonical: `/pages/${p.slug}/` } } : {};
 }
 const paras = (t) => String(t || '').split(/\n\s*\n/).filter(Boolean);
 
 export default async function InfoPage({ params }) {
   const { slug } = await params;
   const site = await getSite();
-  const p = site.pages.list.find((x) => x.slug === slug);
-  if (!p || (p.isDraft && !site.preview)) notFound();
+  const found = site.pages.list.find((x) => x.slug === slug);
+  if (!found || (found.isDraft && !site.preview)) notFound();
+  const p = fillPage(found, site.settings);
   return (
     <>
       <Breadcrumbs trail={[['Home', '/'], [p.title]]} />
